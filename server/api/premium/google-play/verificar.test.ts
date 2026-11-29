@@ -122,4 +122,39 @@ describe('POST /api/premium/google-play/verificar', () => {
     await expect(handler({})).rejects.toMatchObject({ statusCode: 400 })
     expect(consultarCompra).not.toHaveBeenCalled()
   })
+  describe('fcm_token', () => {
+    const TOKEN = 'fcm-ficticio:APA91bFictitious_0123456789'
+
+    it('grava o token no pedido e na compra, e a resposta nao o devolve', async () => {
+      body.fcm_token = TOKEN
+      const r = await handler({})
+      expect(pedidos()[0].fcm_token).toBe(TOKEN)
+      expect(compras()[0].fcm_token).toBe(TOKEN)
+      expect(JSON.stringify(r)).not.toContain(TOKEN)
+    })
+
+    it.each([['curto', 'abc'], ['fora da regra', `${'a'.repeat(25)} ${'b'.repeat(25)}`], ['numero', 7], ['objeto', { a: 1 }]])(
+      'token invalido (%s): a compra segue igual, sem token gravado',
+      async (_nome, invalido) => {
+        body.fcm_token = invalido
+        const r = await handler({})
+        expect(r.token_entrega).toBeTruthy()
+        expect(pedidos()[0].fcm_token ?? null).toBeNull()
+        expect(compras()[0].fcm_token ?? null).toBeNull()
+      },
+    )
+
+    it('sem fcm_token a resposta e a mesma e o pedido nasce sem token', async () => {
+      const r = await handler({})
+      expect(Object.keys(r).sort()).toEqual(['token_entrega', 'valor_centavos'])
+      expect(pedidos()[0].fcm_token ?? null).toBeNull()
+    })
+
+    it('o 200 nao depende da entrega que roda solta (e do push que sai dela)', async () => {
+      body.fcm_token = TOKEN
+      processar.mockRejectedValueOnce(new Error('entrega falhou'))
+      const r = await handler({})
+      expect(r.token_entrega).toBeTruthy()
+    })
+  })
 })

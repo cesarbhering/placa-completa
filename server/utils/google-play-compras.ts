@@ -76,6 +76,8 @@ export interface EntradaCompra {
   dadosApp?: Record<string, any> | null
   /** Campos da requisicao do app que vao direto pro pedido (ip, dispositivo). */
   extrasPedido?: Record<string, any>
+  /** FCM token of the buyer's device (already checked by lerFcmToken), for the report ready push. */
+  fcmToken?: string | null
 }
 
 export type ResultadoCompra =
@@ -152,12 +154,21 @@ export async function concluirCompraPlay(e: EntradaCompra, deps: DepsCompra): Pr
     placa: normalizarPlaca(e.placa),
     email: e.email && e.email.includes('@') ? e.email : null,
     dados_app: e.dadosApp && Object.keys(semVazios(e.dadosApp)).length ? semVazios(e.dadosApp) : null,
+    // semVazios: a request without a token never erases the one already kept.
+    fcm_token: e.fcmToken,
   }, e.origem, agora)
 
   // Reenvio do mesmo comprovante: devolve o pedido que ja existe.
   const existente = await pedidoDoToken(sb, e.purchaseToken)
   if (existente) {
     if (linha.pedido_id !== existente.id) await atualizarCompra(sb, linha.id, { pedido_id: existente.id, motivo: null }, agora)
+    // The app can resend with a token the order was born without (or a fresher
+    // one). Only while the push has not gone: after that the token is spent.
+    if (e.fcmToken) {
+      try {
+        await sb.from('pedidos_premium').update({ fcm_token: e.fcmToken }).eq('id', existente.id).is('push_pronto_em', null)
+      } catch { /* the push is a bonus: the answer to the app does not depend on it */ }
+    }
     return { tipo: 'entregue', token_entrega: existente.token_entrega, repetido: true }
   }
 
@@ -211,6 +222,8 @@ export async function concluirCompraPlay(e: EntradaCompra, deps: DepsCompra): Pr
       placa_confirmada: true,
       origem_checkout: sanearOrigemCheckout(dados.origem_checkout),
       email,
+      // Same rule as the e-mail: the app's token first, then the pending purchase's.
+      fcm_token: e.fcmToken || linha.fcm_token || null,
       // Quem cobrou foi a loja: pix_provider e o que impede o estorno de bater
       // na AbacatePay; forma_pagamento e o que os relatorios de venda leem.
       pix_provider: 'google_play',

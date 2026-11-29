@@ -1,7 +1,8 @@
-import { gravarEmailNaCompra, localizarPedidoPlay, purchaseTokenValido, responderPedidoPlay } from '../../../utils/google-play-pedido'
+import { gravarEmailNaCompra, gravarFcmTokenNaCompra, gravarFcmTokenNoPedido, localizarPedidoPlay, purchaseTokenValido, responderPedidoPlay } from '../../../utils/google-play-pedido'
 import { gravarEmailTardio } from '../../../utils/entrega-tardia-envio'
+import { lerFcmToken } from '../../../utils/push-relatorio'
 
-// POST /api/premium/google-play/pedido { purchaseToken, email }
+// POST /api/premium/google-play/pedido { purchaseToken, email, fcm_token }
 //
 // Mesmo contrato do GET, e de quebra entrega o e-mail que o app tem e o
 // servidor nao: pedido criado pela notificacao da Play nasce sem e-mail.
@@ -18,8 +19,13 @@ export default defineEventHandler(async (event) => {
   const email = String(body?.email || '').trim().toLowerCase()
   if (email && (!email.includes('@') || email.length > 200)) throw createError({ statusCode: 400, message: 'Informe um e-mail válido.' })
 
+  // Device token of the "report ready" push: a bad one is ignored, never a 400.
+  const fcmToken = lerFcmToken(body?.fcm_token)
+
   const supabase = usePremiumSupabase()
   const achado = await localizarPedidoPlay(supabase, purchaseToken)
+  if (fcmToken && achado?.tipo === 'pedido') await gravarFcmTokenNoPedido(supabase, achado.token_entrega, fcmToken)
+  else if (fcmToken && achado?.tipo === 'pendente') await gravarFcmTokenNaCompra(supabase, achado.compraId, fcmToken)
   let emailGravado = false
   if (email && achado?.tipo === 'pedido') {
     emailGravado = (await gravarEmailTardio(supabase, achado.token_entrega, email, '/premium/google-play/pedido')).gravado

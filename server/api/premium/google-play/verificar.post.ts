@@ -2,6 +2,7 @@ import { ambienteDaConsultaPaga } from '../../../utils/gcc-reserva'
 import { PRODUTO_COMPLETA, consultarCompra, consultarPedidoGoogle, consumirCompra } from '../../../utils/google-play'
 import { concluirCompraPlay, ordensBloqueadasDoEnv } from '../../../utils/google-play-compras'
 import { barrarPlacaBloqueada } from '../../../utils/blocklist'
+import { lerFcmToken } from '../../../utils/push-relatorio'
 
 // Compra feita dentro do app Android, cobrada pelo Google Play.
 //
@@ -33,6 +34,8 @@ export default defineEventHandler(async (event) => {
   // que nao e o nosso.
   if (productId !== PRODUTO_COMPLETA) throw createError({ statusCode: 400, message: 'Produto invalido.' })
   if (email && !email.includes('@')) throw createError({ statusCode: 400, message: 'E-mail invalido' })
+  // Device token of the "report ready" push: a bad one is ignored, never a 400.
+  const fcmToken = lerFcmToken(body.fcm_token)
 
   const supabase = usePremiumSupabase()
   const config = useRuntimeConfig()
@@ -45,6 +48,7 @@ export default defineEventHandler(async (event) => {
       orderId,
       placa,
       email: email || null,
+      fcmToken,
       origem: 'app',
       dadosApp: {
         preview: body.preview || null,
