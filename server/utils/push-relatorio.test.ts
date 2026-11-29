@@ -253,7 +253,11 @@ describe('enviarPushRelatorioPronto', () => {
     expect(await enviarPushRelatorioPronto(cliente, 'pedido-1', { enviar })).toBe('token_invalido')
     expect(db.pedidos_premium[0].fcm_token).toBeNull()
     expect(db.pedidos_premium[0].push_pronto_em).toBe(AGORA)
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN)
+    expect(warn).toHaveBeenCalledTimes(1)
+    const registrado = JSON.stringify(warn.mock.calls)
+    expect(registrado).toContain(code)
+    expect(registrado).not.toContain(TOKEN)
+    expect(registrado).not.toContain('ABC1D23')
   })
 
   it('o codigo do erro do firebase-admin tambem vem em errorInfo', async () => {
@@ -285,6 +289,16 @@ describe('enviarPushRelatorioPronto', () => {
     const enviar = vi.fn()
     expect(await enviarPushRelatorioPronto(cliente, 'pedido-1', { enviar })).toBe('falhou')
     expect(enviar).not.toHaveBeenCalled()
+  })
+
+  it('banco que rejeita com objeto sem message responde falhou e nao leva o objeto ao log', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { enviarPushRelatorioPronto } = await carregar()
+    const cliente: any = { from: () => { throw { detalhe: TOKEN } } }
+    const enviar = vi.fn()
+    expect(await enviarPushRelatorioPronto(cliente, 'pedido-1', { enviar })).toBe('falhou')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN)
   })
 
   it('erro devolvido pelo banco no carimbo responde falhou', async () => {

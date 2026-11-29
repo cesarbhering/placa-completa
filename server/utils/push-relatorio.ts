@@ -136,6 +136,8 @@ export async function enviarPushRelatorioPronto(
       const code = codigoDoErro(e)
       if (CODIGOS_TOKEN_INVALIDO.has(code)) {
         await supabase.from('pedidos_premium').update({ fcm_token: null }).eq('id', pedidoId)
+        // invalid-argument is also what FCM answers to a malformed payload: leave a trace, code only (no token, no plate).
+        console.warn(`[push-relatorio] token discarded pedido=${String(pedidoId).slice(0, 8)} code=${code}`)
         return 'token_invalido'
       }
       // Code only: neither the token nor the plate may reach a log.
@@ -143,7 +145,7 @@ export async function enviarPushRelatorioPronto(
       return 'falhou'
     }
   } catch (e: any) {
-    console.warn(`[push-relatorio] failed pedido=${String(pedidoId).slice(0, 8)}:`, e?.message || e)
+    console.warn(`[push-relatorio] failed pedido=${String(pedidoId).slice(0, 8)}:`, String(e?.message ?? e?.code ?? 'sem_mensagem'))
     return 'falhou'
   }
 }
