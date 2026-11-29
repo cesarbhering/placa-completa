@@ -130,3 +130,28 @@ export async function registrarChamadaPreviewWdapi(supabase: any, ip: string) {
       if (error) console.warn('[wdapi_preview_calls] insert falhou:', error.message)
     })
 }
+
+// Teto GLOBAL de previas fora do cache (28/nov/2026). Um robo com milhares de
+// IPs, uma previa por IP, passou por baixo do teto por IP e esgotou a cota da
+// PlacaFipe e o saldo da wdapi; a consulta gratis ficou horas sem dados. O
+// normal sao 1 a 5 previas fora do cache por dia: quem consultou gratis antes
+// ja tem a placa no cache e nao conta aqui.
+export const PREVIA_TETO_GLOBAL_24H = 30
+
+/**
+ * true quando as previas fora do cache das ultimas 24 h, somando todos os IPs,
+ * ja chegaram ao teto. Fail-open: erro de leitura nao trava quem esta comprando.
+ */
+export async function previaNoTetoGlobal(supabase: any, teto = PREVIA_TETO_GLOBAL_24H): Promise<boolean> {
+  try {
+    const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const { count, error } = await supabase
+      .from('wdapi_preview_calls')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_at', desde)
+    if (error || typeof count !== 'number') return false
+    return count >= teto
+  } catch {
+    return false
+  }
+}

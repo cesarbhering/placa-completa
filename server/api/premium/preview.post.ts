@@ -1,7 +1,7 @@
 // Preview GRATIS pra confirmar o veiculo antes de pagar (marca/modelo/ano).
 // Fonte livre da placa (PlacaFipe, wdapi no fallback). NAO expoe nada de SENATRAN. Gated.
 import { marcaExibicao } from '../../../shared/marca-exibicao'
-import { mensagemLimiteGratis } from '../../utils/ip-wdapi-limit'
+import { mensagemLimiteGratis, previaNoTetoGlobal } from '../../utils/ip-wdapi-limit'
 import { lerPlacaCacheFresca } from '../../utils/placa-lookup'
 import { barrarPlacaBloqueada } from '../../utils/blocklist'
 export default defineEventHandler(async (event) => {
@@ -56,6 +56,18 @@ export default defineEventHandler(async (event) => {
       statusCode: 429,
       message: mensagemLimiteGratis(limite.teto!, limite.minutesUntilReset!),
     })
+  }
+  // Teto global, somando todos os IPs (ver PREVIA_TETO_GLOBAL_24H). Acima dele
+  // a previa responde como placa sem dados, sem chamar fonte paga; o checkout
+  // segue igual. O bloqueio fica em blocked_requests e o pc-monitor avisa.
+  if (!config.public.homolog && await previaNoTetoGlobal(supabase)) {
+    supabase.from('blocked_requests').insert({
+      reason: 'teto_global_previa',
+      ip_address: ip,
+      placa: placaClean || null,
+      user_agent: getRequestHeader(event, 'user-agent') || null,
+    }).then(({ error }: any) => { if (error) console.warn('[blocked_requests] insert falhou:', error.message) })
+    return { placa: placaClean, encontrado: false }
   }
   registrarChamadaPreviewWdapi(supabase, ip)
 
