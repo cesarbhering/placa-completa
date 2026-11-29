@@ -12,6 +12,7 @@
 
 import { emVoo } from './tarefas-em-voo'
 import { enfileirarNfse } from './nfse'
+import { enviarPushRelatorioPronto } from './push-relatorio'
 
 /** jsonb recusa \u0000 e surrogate UTF-16 solto: troca por U+FFFD. */
 export function sanearParaJsonb<T>(v: T): T {
@@ -125,6 +126,8 @@ export async function promoverSeSnapshotPronto(
     if (error || !Array.isArray(data) || !data.length) return false
     console.warn(`[premium] pedido preso em consultando com snapshot pronto promovido a entregue pedido=${String(p.id).slice(0, 8)}`)
     void emVoo('nfse-enfileirar', () => enfileirarNfse(supabase, p.id))
+    // Report ready push (one per order: the stamp decides who sends).
+    void emVoo('push-relatorio', () => enviarPushRelatorioPronto(supabase, p.id).catch(() => {}))
     return { consultaId }
   } catch {
     return false
@@ -180,6 +183,7 @@ export async function recuperarConsultandoPresos(
           if (Array.isArray(up) && up.length) {
             desfecho = 'promovido_consulta'
             void emVoo('nfse-enfileirar', () => enfileirarNfse(supabase, p.id))
+            void emVoo('push-relatorio', () => enviarPushRelatorioPronto(supabase, p.id).catch(() => {}))
           }
         } else {
           const { data: up } = await supabase.from('pedidos_premium')
