@@ -56,3 +56,6 @@ playwright-report/
 backup-*.json
 lgpd-backup-*.jsonl
 .superpowers/
+
+# Firebase service account key (push "Relatorio pronto"): lives in the server vault, never in git
+*-firebase-adminsdk-*.json
