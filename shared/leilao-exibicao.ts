@@ -374,7 +374,9 @@ export function passagensSemParceiraRepetida(lista: unknown): any[] {
 // - A record with no principal joins the card with its lot; else, when the year has exactly
 //   one card, that card (Cesar chose this: an insurer's salvage sale happens at an auction).
 //   With two different principals in one year it is left alone: it could be either.
-// The card kept is the first with a principal; a missing lot comes from the others.
+// The card kept is the LAST occurrence (Cesar, 30/11/2026: "aparecer a ultima ocorrencia"):
+// among the records with a principal, the strongest level, then the latest date, as in
+// soUltimoDaCasaNoAno. Records with only the year keep their order. A missing lot comes from the others.
 // Display only: the snapshot keeps every record.
 export function parceirasDoMesmoAno(lista: unknown): any[] {
   if (!Array.isArray(lista)) return []
@@ -404,7 +406,12 @@ export function parceirasDoMesmoAno(lista: unknown): any[] {
     }
     for (const g of grupos) {
       if (g.length < 2) continue
-      const base = g.find((p) => tokensComitente(p?.comitente).length) ?? g[0]
+      const comQuem = g.filter((p) => tokensComitente(p?.comitente).length)
+      const candidatos = comQuem.length ? comQuem : g
+      const forca = Math.max(...candidatos.map((p) => FORCA[p?.nivel] ?? 0))
+      const base = candidatos
+        .filter((p) => (FORCA[p?.nivel] ?? 0) === forca)
+        .sort((a, b) => dataNorm(b?.data_leilao).localeCompare(dataNorm(a?.data_leilao)))[0]
       const lote = base.lote || g.map((p) => p?.lote).find(Boolean) || null
       const evidencias = [...new Set(g.flatMap((p) => (Array.isArray(p?.evidencias) ? p.evidencias : [])))]
       troca.set(base, { ...base, lote, ...(evidencias.length ? { evidencias } : {}) })

@@ -465,6 +465,21 @@ describe('registros da base parceira no mesmo ano: um card (Cesar, 27/11/2026)',
     const lista = [a, b, nossa]
     expect(parceirasDoMesmoAno(lista)).toBe(lista)
   })
+  it('mesmo comitente em varias datas do ano: fica a ultima ocorrencia (Cesar, 30/11/2026)', async () => {
+    const { parceirasDoMesmoAno } = await import('./leilao-exibicao')
+    const pan = (d: string) => parc({ comitente: 'BANCO PAN', data_leilao: d, ano_leilao: undefined })
+    const r = parceirasDoMesmoAno([pan('2026-03-31'), pan('2026-04-07'), pan('2026-03-24')])
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ comitente: 'BANCO PAN', data_leilao: '2026-04-07' })
+  })
+  it('a ocorrencia mais recente nao esconde uma mais forte', async () => {
+    const { parceirasDoMesmoAno } = await import('./leilao-exibicao')
+    const forte = parc({ comitente: 'BANCO PAN', data_leilao: '2026-03-24', ano_leilao: undefined })
+    const fraca = parc({ comitente: 'BANCO PAN', data_leilao: '2026-04-07', ano_leilao: undefined, nivel: 'possivel' })
+    const r = parceirasDoMesmoAno([fraca, forte])
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ data_leilao: '2026-03-24', nivel: 'confirmado' })
+  })
   it('o resumo da tela conta um so', async () => {
     const { historicoParaExibicao } = await import('./leilao-exibicao')
     const h = {
