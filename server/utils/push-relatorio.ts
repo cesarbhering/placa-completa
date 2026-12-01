@@ -10,6 +10,8 @@
 //   the guaranteed channel and nothing sweeps to try again.
 // - Never throws and never holds the delivery: callers fire it loose
 //   (`void enviarPushRelatorioPronto(...).catch(() => {})`).
+// - Order without an FCM token: skipped whole (no SDK, no stamp, no log), so
+//   the delivery and the e-mail run exactly as they did before the push.
 // - Off without NUXT_FIREBASE_SERVICE_ACCOUNT (fail-open, like the rest of the
 //   .env): one console.warn per process, answered before the database is read.
 // - The FCM token identifies a device: it never goes to a log (nor to the
@@ -99,7 +101,8 @@ let avisouDesligado = false
 const codigoDoErro = (e: any): string => String(e?.code ?? e?.errorInfo?.code ?? 'sem_codigo')
 
 /**
- * Stamps push_pronto_em on "still null" (delivered order with a token) and
+ * Without an FCM token on the order, returns 'sem_token' at once. Otherwise
+ * stamps push_pronto_em on "still null" (delivered order with a token) and
  * sends. 0 rows updated: nothing goes; the order is read only to say why
  * (stamp filled: 'ja_enviado'; otherwise there is no token to push to, or the
  * order is not delivered: 'sem_token'). Never throws.
@@ -109,15 +112,26 @@ export async function enviarPushRelatorioPronto(
   pedidoId: string,
   deps: { enviar?: EnviarPush | null } = {},
 ): Promise<ResultadoPush> {
-  try {
-    const enviar = deps.enviar === undefined ? await enviarPeloFirebase() : deps.enviar
-    if (!enviar) {
-      if (!avisouDesligado) {
-        avisouDesligado = true
-        console.warn('[push-relatorio] Firebase service account missing or invalid: report ready push is off')
-      }
-      return 'desligado'
+  const desligado = (): ResultadoPush => {
+    if (!avisouDesligado) {
+      avisouDesligado = true
+      console.warn('[push-relatorio] Firebase service account missing or invalid: report ready push is off')
     }
+    return 'desligado'
+  }
+  try {
+    // Push off (no service account): answered before the database is read.
+    const configurado = deps.enviar !== undefined ? !!deps.enviar : !!String((useRuntimeConfig() as any).firebaseServiceAccount || '')
+    if (!configurado) return desligado()
+    // Order without an FCM token (web purchase, app that sent none): the push is
+    // skipped whole. No Firebase SDK, no stamp, no log: the delivery and the
+    // e-mail go on exactly as before the push existed.
+    const { data: atual, error: erroLeitura } = await supabase.from('pedidos_premium')
+      .select('fcm_token').eq('id', pedidoId).maybeSingle()
+    if (erroLeitura) throw erroLeitura
+    if (!atual?.fcm_token) return 'sem_token'
+    const enviar = deps.enviar === undefined ? await enviarPeloFirebase() : deps.enviar
+    if (!enviar) return desligado()
     const { data, error } = await supabase.from('pedidos_premium')
       .update({ push_pronto_em: new Date().toISOString() })
       .eq('id', pedidoId).is('push_pronto_em', null).not('fcm_token', 'is', null).eq('status', 'entregue')

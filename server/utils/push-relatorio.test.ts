@@ -193,6 +193,18 @@ describe('enviarPushRelatorioPronto', () => {
     expect(db.pedidos_premium[0].fcm_token).toBe(TOKEN)
   })
 
+  it('pedido sem fcm_token pula o push inteiro: nao carrega o Firebase, nao carimba, nao loga', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    config.firebaseServiceAccount = Buffer.from(JSON.stringify({ project_id: 'p', client_email: 'a@b.c', private_key: 'k' })).toString('base64')
+    const { enviarPushRelatorioPronto } = await carregar()
+    const { cliente, db } = bancoFalso([pedido({ fcm_token: null })])
+    expect(await enviarPushRelatorioPronto(cliente, 'pedido-1')).toBe('sem_token')
+    expect(firebase.initializeApp).not.toHaveBeenCalled()
+    expect(firebase.getApps).not.toHaveBeenCalled()
+    expect(db.pedidos_premium[0]).toEqual(pedido({ fcm_token: null }))
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   it('pedido sem fcm_token nao envia', async () => {
     const { enviarPushRelatorioPronto } = await carregar()
     const { cliente, db } = bancoFalso([pedido({ fcm_token: null })])

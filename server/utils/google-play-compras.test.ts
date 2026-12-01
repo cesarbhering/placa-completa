@@ -167,9 +167,9 @@ describe('fcm_token (push de relatorio pronto)', () => {
     expect(compras()[0].fcm_token).toBe(TOKEN_BODY)
   })
 
-  it('sem token, o pedido nasce com fcm_token nulo', async () => {
+  it('sem token, o INSERT do pedido nem leva a coluna fcm_token (igual ao fluxo de antes)', async () => {
     await concluirCompraPlay(entrada(), deps())
-    expect(pedidos()[0].fcm_token ?? null).toBeNull()
+    expect(pedidos()[0]).not.toHaveProperty('fcm_token')
   })
 
   it('compra pendente guarda o token e o job leva ao pedido quando ele nasce', async () => {

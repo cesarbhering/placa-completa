@@ -223,7 +223,8 @@ export async function concluirCompraPlay(e: EntradaCompra, deps: DepsCompra): Pr
       origem_checkout: sanearOrigemCheckout(dados.origem_checkout),
       email,
       // Same rule as the e-mail: the app's token first, then the pending purchase's.
-      fcm_token: e.fcmToken || linha.fcm_token || null,
+      // No token: the column stays out of the INSERT, same row as before the push.
+      ...(e.fcmToken || linha.fcm_token ? { fcm_token: e.fcmToken || linha.fcm_token } : {}),
       // Quem cobrou foi a loja: pix_provider e o que impede o estorno de bater
       // na AbacatePay; forma_pagamento e o que os relatorios de venda leem.
       pix_provider: 'google_play',
