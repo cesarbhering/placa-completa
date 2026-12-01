@@ -788,7 +788,7 @@ describe('juiz Haiku 5.5: formato da chamada e da resposta', () => {
     throw new Error(`unexpected fetch: ${url}`)
   }) as any
 
-  it('manda claude-fable-5-1, thinking adaptive com effort low e sem temperature; le o bloco text depois do thinking', async () => {
+  it('sends claude-opus-5-5 with adaptive thinking, effort low and no temperature; reads the text block after thinking', async () => {
     const chamadas: any[] = []
     global.fetch = comAnthropic(() => ({ ok: true, status: 200, json: async () => ({
       stop_reason: 'end_turn',
@@ -799,7 +799,7 @@ describe('juiz Haiku 5.5: formato da chamada e da resposta', () => {
     }) }), chamadas)
     const r = await escolherMelhorFipe(ETIOS)
     expect(chamadas).toHaveLength(1)
-    expect(chamadas[0].model).toBe('claude-fable-5-1')
+    expect(chamadas[0].model).toBe('claude-opus-5-5')
     expect(chamadas[0].thinking).toEqual({ type: 'adaptive' })
     expect(chamadas[0].output_config.effort).toBe('low')
     expect(chamadas[0]).not.toHaveProperty('temperature')
@@ -817,7 +817,7 @@ describe('juiz Haiku 5.5: formato da chamada e da resposta', () => {
     expect(log).toContain('invalid_request_error')
     expect(log).not.toContain('ETIOS')
     expect(alertarFalhaHaiku).toHaveBeenCalledWith(expect.objectContaining({
-      motivo: 'HTTP 400 invalid_request_error', modelo: 'claude-fable-5-1', token: 'tok-pedido',
+      motivo: 'HTTP 400 invalid_request_error', modelo: 'claude-opus-5-5', token: 'tok-pedido',
     }))
     expect(JSON.stringify((alertarFalhaHaiku as any).mock.calls)).not.toMatch(/ETIOS|OXK7426/)
   })

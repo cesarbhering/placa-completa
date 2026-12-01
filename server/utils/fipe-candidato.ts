@@ -93,14 +93,15 @@ export interface FipeMelhorCandidatoInput {
 // tokens acabam pensando): por isso sem temperature, thinking desligado e o
 // texto lido do bloco 'text', onde quer que ele esteja.
 export const HAIKU_MODEL = 'claude-haiku-5-5'
-// Juiz da FIPE em Fable 5.1 (pedido do Cesar, 04/nov: usar o credito de API).
-// O Fable NAO aceita thinking 'disabled' (400): vai 'adaptive' com effort baixo,
-// e max_tokens maior porque o pensamento conta nele. Medido: ~3 s por decisao.
+// Juiz da FIPE em Opus 5.5 (pedido do Cesar, 01/dez; de 04/nov a 30/nov foi o
+// Fable 5.1). O Opus 5.5 NAO aceita thinking 'disabled' nem temperature (400):
+// vai 'adaptive' com effort 'low' explicito (o padrao dele e 'medium'), e
+// max_tokens maior porque o pensamento conta nele.
 // Revisor do DETRAN e agrupador de recall seguem no Haiku (HAIKU_MODEL).
-export const FIPE_JUIZ_MODEL = 'claude-fable-5-1'
+export const FIPE_JUIZ_MODEL = 'claude-opus-5-5'
 export const FIPE_JUIZ_MAX_TOKENS = 2000
-// Fable responde em ~3 s; 15 s de folga sem segurar a entrega (a fila do
-// relatorio e assincrona, o cliente nao espera este fetch na tela).
+// O Fable respondia em ~3 s com effort low; 15 s de folga sem segurar a entrega
+// (a fila do relatorio e assincrona, o cliente nao espera este fetch na tela).
 export const HAIKU_TIMEOUT_MS = 15000
 // fipe-api tem timeout proprio: a frio ela passou de 3 s, o funil caia no
 // fallback e o valor virava o melhor score da fonte livre.
