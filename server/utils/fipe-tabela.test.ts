@@ -297,3 +297,66 @@ describe('Royal Enfield abreviada no registro ("RE/")', () => {
     expect(codigos(r)).toEqual(['879032-9', '879033-7'])
   })
 })
+
+// Lista REAL da fipe-api (01/12/2026): o mesmo codigo vem com o nome e o valor
+// de novembro/2026 e, depois, com os de outubro/2025 (a FIPE renomeou os
+// modelos). E "SUPER" nao pode casar com "Supernova" (Meteor 350).
+const RE_2025_REAL = [
+  ...ROYAL_ENFIELD_2025.filter((c) => !c.modelo.startsWith('Meteor 350')),
+  { codigo_fipe: '879024-8', modelo: 'Meteor 350 Supernova ', valor: 22423, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879032-9', modelo: 'Hunter Dapper 350cc ABS', valor: 18652, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879033-7', modelo: 'Hunter Rebel 350cc ABS', valor: 19932, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879024-8', modelo: 'Meteor Supernova 350cc ABS', valor: 23596, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879034-5', modelo: 'Super Meteor Astral 650cc ABS', valor: 32538, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879036-1', modelo: 'Super Meteor Celestial 650cc ABS', valor: 33440, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879035-3', modelo: 'Super Meteor Interstellar 650cc ABS', valor: 33361, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+]
+const porCodigo = (r: any) => Object.fromEntries((r.candidatos || []).map((c: any) => [c.codigo_fipe, [c.modelo.trim(), c.valor]]))
+
+describe('FIPE list with the same code from an older month', () => {
+  beforeEach(() => { vi.unstubAllGlobals() })
+
+  it('Super Meteor 650: only the three trims, with the current names and values (no Meteor 350 Supernova)', async () => {
+    const { fn } = mockFipeApi({ 'ROYAL ENFIELD': RE_2025_REAL })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({ ...MOTO_RE('RE/SUPER METEOR 650'), segmento: 'moto' })
+    expect(porCodigo(r)).toEqual({
+      '879034-5': ['Super Meteor 650 Astral', 31883],
+      '879035-3': ['Super Meteor 650 Interstellar', 32159],
+      '879036-1': ['Super Meteor 650 Celestial', 33312],
+    })
+  })
+
+  it('Hunter 350: Dapper and Rebel with the November 2026 values, not the October 2025 ones', async () => {
+    const { fn } = mockFipeApi({ 'ROYAL ENFIELD': RE_2025_REAL })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({ ...MOTO_RE('RE/ROYAL HUNTER 350'), segmento: 'moto' })
+    expect(porCodigo(r)).toEqual({
+      '879032-9': ['Hunter 350 Dapper', 17850],
+      '879033-7': ['Hunter 350 Rebel', 19166],
+    })
+  })
+})
+
+describe('model name matches whole words', () => {
+  beforeEach(() => { vi.unstubAllGlobals() })
+
+  it('"VW/GOL 1000" does not bring the Golf versions', async () => {
+    const VW_1996 = [
+      { codigo_fipe: '005005-9', modelo: 'Gol 1000i Plus 2p', valor: 9100, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+      { codigo_fipe: '005004-0', modelo: 'Gol 1000i 2p', valor: 8700, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+      { codigo_fipe: '005070-9', modelo: 'Golf GLX 2.0 4p', valor: 11900, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+      { codigo_fipe: '005071-7', modelo: 'Golf GL 1.8/ 2.0i 4p', valor: 10500, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+    ]
+    const { fn } = mockFipeApi({ 'VW - VolksWagen': VW_1996 })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({
+      senatran: { descricaoMarcaModelo: 'VW/GOL 1000', descricaoTipoVeiculo: 'AUTOMOVEL', anoModelo: 1996, cilindrada: 999 },
+      wdapi: { marca: 'VW', MODELO: 'GOL 1000', anoModelo: '1996', fipe: { dados: [] } },
+      fipeApiUrl: 'http://fipe', fipeApiToken: 't',
+    })
+    const codigos = (r.candidatos || []).map((c: any) => c.codigo_fipe)
+    expect(codigos).not.toContain('005070-9')
+    expect(codigos).not.toContain('005071-7')
+  })
+})
