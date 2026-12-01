@@ -524,6 +524,13 @@ export function filtrarPeloModeloDoNome<T extends { modelo: string }>(lista: T[]
   const nome = modeloDoNome(descricao)
   if (!nome) return lista
   const mesmos = lista.filter((c) => candidatoEDoModelo(c.modelo, nome))
+  // Nome so de letras com versao de nome exato na lista: a que so casa pelo
+  // comeco de outra palavra sai (GOL x Golf, CROSSFOX x Saveiro CROSS;
+  // 01/12/2026). Sem nome exato, o prefixo continua valendo (HURAC, MEGANEGT).
+  if (/^[A-Z]+$/.test(nome)) {
+    const exatos = mesmos.filter((c) => String(c.modelo || '').split(/[\s/(]+/).map(norm).filter(Boolean).slice(0, 2).includes(nome))
+    if (exatos.length) return exatos
+  }
   return mesmos.length ? mesmos : lista
 }
 

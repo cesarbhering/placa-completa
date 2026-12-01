@@ -122,6 +122,34 @@ function parseValorReais(texto: string | null | undefined): number | null {
 // que deve abortar o funil TODO e cair no fallback, em vez de tentar montar
 // o universo so com os poucos candidatos da wdapi (que e exatamente o
 // problema que a gente esta tentando resolver).
+const MESES_REFERENCIA: Record<string, number> = {
+  janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6,
+  julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12,
+}
+
+/** "novembro de 2026" -> numero que cresce com o tempo; -1 quando nao da pra ler. */
+export function ordemMesReferencia(mes: string | null | undefined): number {
+  const t = String(mes || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const m = t.match(/([a-z]+)\s+de\s+(\d{4})/)
+  if (!m || !MESES_REFERENCIA[m[1]]) return -1
+  return Number(m[2]) * 12 + MESES_REFERENCIA[m[1]]
+}
+
+/**
+ * Um candidato por codigo FIPE: o do mes de referencia mais recente. Quando a
+ * FIPE renomeia o modelo, a fipe-api devolve o mesmo codigo duas vezes, com o
+ * nome e o valor de um mes antigo depois do atual, e o antigo ganhava (Royal
+ * Enfield, 01/12/2026: valor de outubro/2025 no lugar do de novembro/2026).
+ */
+export function soMesMaisRecente<T extends { codigo_fipe: string; mes_referencia?: string | null }>(lista: T[]): T[] {
+  const porCodigo = new Map<string, T>()
+  for (const c of lista) {
+    const atual = porCodigo.get(c.codigo_fipe)
+    if (!atual || ordemMesReferencia(c.mes_referencia) > ordemMesReferencia(atual.mes_referencia)) porCodigo.set(c.codigo_fipe, c)
+  }
+  return [...porCodigo.values()]
+}
+
 async function buscarUniversoFipeApi(
   marca: string,
   ano: string | number,
@@ -140,7 +168,7 @@ async function buscarUniversoFipeApi(
     if (!res.ok) return null
     const body = await res.json()
     const lista = Array.isArray(body?.data) ? body.data : []
-    return lista
+    return soMesMaisRecente(lista
       .filter((item: any) => item?.codigo_fipe && item?.modelo)
       .map((item: any) => ({
         codigo_fipe: String(item.codigo_fipe),
@@ -149,7 +177,7 @@ async function buscarUniversoFipeApi(
         texto_valor: null,
         combustivel: item.combustivel ?? null,
         mes_referencia: item.mes_referencia ?? null,
-      }))
+      })))
   } catch {
     return null
   } finally {
@@ -742,7 +770,9 @@ function filtrarPorTokensDoModelo(universo: FipeCandidato[], tokens: string[]): 
   // Sport"): casa pelo comeco do nome so com letras e numeros. So nome misto
   // (letra + numero) e de 4+ caracteres, pra "R" nao casar com tudo.
   const colado = /[A-Z]/i.test(nome) && /\d/.test(nome) && soAlnum(nome).length >= 4 ? soAlnum(nome) : null
-  const comNome = universo.filter((c) => new RegExp(`\\b${escapeRegex(nome)}`, 'i').test(c.modelo) || nomeCasa(c.modelo, nome)
+  // Palavra inteira: "GOL" nao casa com "Golf" nem "SUPER" com "Supernova"
+  // (01/12/2026). Numero colado depois do nome continua valendo ("CB300R").
+  const comNome = universo.filter((c) => new RegExp(`\\b${escapeRegex(nome)}(?![A-Za-zÀ-ÿ])`, 'i').test(c.modelo) || nomeCasa(c.modelo, nome)
     || (!!colado && soAlnum(c.modelo).startsWith(colado)))
   if (!comNome.length) return []
   if (tokens.length < 2) return comNome
