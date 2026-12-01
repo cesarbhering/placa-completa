@@ -326,12 +326,18 @@ export interface IdentCompra {
  * (NUXT_PUBLIC_AW_PIX_GERADO_SEND_TO); vazio = nao dispara. Valor 0: quem
  * otimiza por valor e a compra, isto aqui e sinal de volume.
  */
+/** Conta do Google Ads deixada de lado em 01/12/2026 (Cesar). */
+export const CONTA_ADS_ANTIGA = 'AW-18330779331'
+
 export function trackConversaoPixGerado(token: string | null | undefined): boolean {
   if (typeof window === 'undefined' || !token) return false
   if (!analyticsAtivoAqui()) return false
   let sendTo = ''
   try { sendTo = String(useRuntimeConfig().public.awPixGeradoSendTo || '').trim() } catch { /* fora do Nuxt */ }
   if (!sendTo) return false
+  // Conta antiga do Google Ads deixada de lado em 01/12/2026 (Cesar): nada vai
+  // mais para ela, mesmo que o env ainda aponte para la.
+  if (sendTo.startsWith(`${CONTA_ADS_ANTIGA}/`)) return false
   const w = window as any
   if (typeof w.gtag !== 'function') return false
   if (!reivindicarConversao(token, 'pc_conv_pix_')) return false
@@ -416,8 +422,8 @@ export const useAnalytics = () => {
     track('restricao_sem_copy', { tipo_restricao: tipo })
   }
 
-  // Google Ads: acao de conversao "Consulta paga (Pix)", BRL.
-  const AW_SEND_TO = 'AW-18330779331/KeCcCOXO7OMcEMP95aRE'
+  // Google Ads: a conversao da conta antiga (AW-18330779331) saiu em 01/12/2026
+  // (Cesar). A conta nova conta a compra pela tag G-634E2X20JW.
 
   /**
    * Resolve valor/item do plano a partir da fonte unica (shared/planos.ts).
@@ -525,7 +531,6 @@ export const useAnalytics = () => {
     // disponivel quando a tag dispara). UET: 'set' com pid.em antes do evento.
     if (window.gtag) {
       if (emailSha256) window.gtag('set', 'user_data', { sha256_email_address: emailSha256 })
-      window.gtag('event', 'conversion', { send_to: AW_SEND_TO, value, currency: 'BRL', transaction_id: token })
       window.gtag('event', 'purchase', { transaction_id: token, value, currency: 'BRL', items: [{ ...item, price: value }] })
     }
     if (window.uetq) {
