@@ -721,6 +721,13 @@ function tokensDoModelo(descricao: unknown): string[] {
   const bruto = String(descricao ?? '').toUpperCase()
   const semMarca = bruto.includes('/') ? bruto.slice(bruto.indexOf('/') + 1) : bruto
   const partes = semMarca.split(/[^A-Z0-9.]+/).filter(Boolean)
+  // Marca abreviada que repete parte do nome no modelo ("RE/ROYAL HUNTER 350"):
+  // a palavra da marca nao e o nome do modelo.
+  const marcaCheia = bruto.includes('/') ? ALIAS_MARCA_MOTO[bruto.slice(0, bruto.indexOf('/')).trim()] : undefined
+  if (marcaCheia) {
+    const palavras = new Set(marcaCheia.split(/\s+/))
+    while (partes.length > 1 && palavras.has(partes[0])) partes.shift()
+  }
   return partes
     // Letra solta so fica quando vem antes de numero ("L 2638", "F 4000"): e prefixo do nome.
     .filter((t, i) => (t.length >= 2 || (/^[A-Z]$/.test(t) && /^\d{3,5}$/.test(partes[i + 1] || ''))) && !VERSAO_GENERICA.has(t))
@@ -1143,12 +1150,18 @@ const ALIAS_MARCA_CAMINHAO: Record<string, string> = {
   'M.BENZ': 'MERCEDES-BENZ', MBENZ: 'MERCEDES-BENZ', MB: 'MERCEDES-BENZ', MERCEDES: 'MERCEDES-BENZ', 'MERCEDES-BENZ': 'MERCEDES-BENZ',
   IVECOFIAT: 'IVECO', 'IVECO-FIAT': 'IVECO',
 }
+// Marca de moto abreviada no registro ("RE/SUPER METEOR 650"). A fipe-api casa
+// "RE" por aproximacao com McLaren, Renault e outras, e a moto ficava sem FIPE
+// (caso real de 01/12/2026).
+const ALIAS_MARCA_MOTO: Record<string, string> = {
+  RE: 'ROYAL ENFIELD',
+}
 export function marcaParaFipeApi(marca: string | null | undefined, tabela: TabelaFipe = 'carros'): string {
   const m = String(marca || '').trim()
   if (tabela === 'caminhoes') return ALIAS_MARCA_CAMINHAO[m.toUpperCase()] || m.toUpperCase()
   // A busca por marca na fipe-api ignora caixa: HONDA serve pra moto. So nao
   // pode virar o nome da tabela de carros.
-  if (tabela === 'motos') return m
+  if (tabela === 'motos') return ALIAS_MARCA_MOTO[m.toUpperCase()] || m
   return ALIAS_MARCA_FIPE[m.toUpperCase()] || m
 }
 
