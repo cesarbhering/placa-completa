@@ -247,3 +247,116 @@ describe('getValorCusto: ambiguo nao vira valor', () => {
     expect(vc?.fipeCodigo).toBe('005266-3')
   })
 })
+
+// Caso real de 01/12/2026: o registro abrevia a marca ("RE/SUPER METEOR
+// 650") e a fipe-api casa "RE" por aproximacao com McLaren, Renault e outras.
+// Sem nenhum candidato, a moto saia sem FIPE. Valores reais da fipe-api (2025).
+const ROYAL_ENFIELD_2025 = [
+  { codigo_fipe: '879030-2', modelo: 'Classic 350 Chrome ', valor: 21662, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879032-9', modelo: 'Hunter 350 Dapper', valor: 17850, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879033-7', modelo: 'Hunter 350 Rebel', valor: 19166, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879022-1', modelo: 'Meteor 350 Fireball ', valor: 21967, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879034-5', modelo: 'Super Meteor 650 Astral ', valor: 31883, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879036-1', modelo: 'Super Meteor 650 Celestial ', valor: 33312, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879035-3', modelo: 'Super Meteor 650 Interstellar', valor: 32159, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+]
+const CASAM_COM_RE_2025 = [
+  { codigo_fipe: '090014-1', modelo: '750S Coupe 4.0 Bi-Turbo V8', valor: 3974033, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '025323-5', modelo: 'DUSTER Iconic Plus 1.3 TB 16V Flex Aut.', valor: 109213, combustivel: 'Flex', mes_referencia: 'novembro de 2026' },
+]
+const MOTO_RE = (descricaoMarcaModelo: string) => ({
+  senatran: { descricaoMarcaModelo, descricaoTipoVeiculo: 'MOTOCICLETA', descricaoEspecie: 'PASSAGEIRO', anoModelo: 2025, cilindrada: 650 },
+  wdapi: { marca: 'RE', MODELO: descricaoMarcaModelo.split('/')[1], anoModelo: '2025', fipe: { dados: [] } },
+  fipeApiUrl: 'http://fipe', fipeApiToken: 't',
+})
+const codigos = (r: any) => [...new Set((r.candidatos || []).map((c: any) => c.codigo_fipe))].sort()
+
+describe('Royal Enfield abreviada no registro ("RE/")', () => {
+  beforeEach(() => { vi.unstubAllGlobals() })
+
+  it('RE on the motorcycle table becomes ROYAL ENFIELD; other brands stay as they are', () => {
+    expect(marcaParaFipeApi('RE', 'motos')).toBe('ROYAL ENFIELD')
+    expect(marcaParaFipeApi('re', 'motos')).toBe('ROYAL ENFIELD')
+    expect(marcaParaFipeApi('HONDA', 'motos')).toBe('HONDA')
+  })
+
+  it('"RE/SUPER METEOR 650" searches Royal Enfield and lists the three Super Meteor 650 trims', async () => {
+    const { fn, chamadas } = mockFipeApi({ 'ROYAL ENFIELD': ROYAL_ENFIELD_2025, RE: CASAM_COM_RE_2025 })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({ ...MOTO_RE('RE/SUPER METEOR 650'), segmento: 'moto' })
+    expect(chamadas[0]).toBe('ROYAL ENFIELD')
+    expect(r.decididoPor).not.toBe('fallback')
+    expect(codigos(r)).toEqual(['879034-5', '879035-3', '879036-1'])
+  })
+
+  it('"RE/ROYAL HUNTER 350" skips the leftover brand word and lists the Hunter 350 trims', async () => {
+    const { fn } = mockFipeApi({ 'ROYAL ENFIELD': ROYAL_ENFIELD_2025, RE: CASAM_COM_RE_2025 })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({ ...MOTO_RE('RE/ROYAL HUNTER 350'), segmento: 'moto' })
+    expect(r.decididoPor).not.toBe('fallback')
+    expect(codigos(r)).toEqual(['879032-9', '879033-7'])
+  })
+})
+
+// Lista REAL da fipe-api (01/12/2026): o mesmo codigo vem com o nome e o valor
+// de novembro/2026 e, depois, com os de outubro/2025 (a FIPE renomeou os
+// modelos). E "SUPER" nao pode casar com "Supernova" (Meteor 350).
+const RE_2025_REAL = [
+  ...ROYAL_ENFIELD_2025.filter((c) => !c.modelo.startsWith('Meteor 350')),
+  { codigo_fipe: '879024-8', modelo: 'Meteor 350 Supernova ', valor: 22423, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+  { codigo_fipe: '879032-9', modelo: 'Hunter Dapper 350cc ABS', valor: 18652, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879033-7', modelo: 'Hunter Rebel 350cc ABS', valor: 19932, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879024-8', modelo: 'Meteor Supernova 350cc ABS', valor: 23596, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879034-5', modelo: 'Super Meteor Astral 650cc ABS', valor: 32538, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879036-1', modelo: 'Super Meteor Celestial 650cc ABS', valor: 33440, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+  { codigo_fipe: '879035-3', modelo: 'Super Meteor Interstellar 650cc ABS', valor: 33361, combustivel: 'Gasolina', mes_referencia: 'outubro de 2025' },
+]
+const porCodigo = (r: any) => Object.fromEntries((r.candidatos || []).map((c: any) => [c.codigo_fipe, [c.modelo.trim(), c.valor]]))
+
+describe('FIPE list with the same code from an older month', () => {
+  beforeEach(() => { vi.unstubAllGlobals() })
+
+  it('Super Meteor 650: only the three trims, with the current names and values (no Meteor 350 Supernova)', async () => {
+    const { fn } = mockFipeApi({ 'ROYAL ENFIELD': RE_2025_REAL })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({ ...MOTO_RE('RE/SUPER METEOR 650'), segmento: 'moto' })
+    expect(porCodigo(r)).toEqual({
+      '879034-5': ['Super Meteor 650 Astral', 31883],
+      '879035-3': ['Super Meteor 650 Interstellar', 32159],
+      '879036-1': ['Super Meteor 650 Celestial', 33312],
+    })
+  })
+
+  it('Hunter 350: Dapper and Rebel with the November 2026 values, not the October 2025 ones', async () => {
+    const { fn } = mockFipeApi({ 'ROYAL ENFIELD': RE_2025_REAL })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({ ...MOTO_RE('RE/ROYAL HUNTER 350'), segmento: 'moto' })
+    expect(porCodigo(r)).toEqual({
+      '879032-9': ['Hunter 350 Dapper', 17850],
+      '879033-7': ['Hunter 350 Rebel', 19166],
+    })
+  })
+})
+
+describe('model name matches whole words', () => {
+  beforeEach(() => { vi.unstubAllGlobals() })
+
+  it('"VW/GOL 1000" does not bring the Golf versions', async () => {
+    const VW_1996 = [
+      { codigo_fipe: '005005-9', modelo: 'Gol 1000i Plus 2p', valor: 9100, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+      { codigo_fipe: '005004-0', modelo: 'Gol 1000i 2p', valor: 8700, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+      { codigo_fipe: '005070-9', modelo: 'Golf GLX 2.0 4p', valor: 11900, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+      { codigo_fipe: '005071-7', modelo: 'Golf GL 1.8/ 2.0i 4p', valor: 10500, combustivel: 'Gasolina', mes_referencia: 'novembro de 2026' },
+    ]
+    const { fn } = mockFipeApi({ 'VW - VolksWagen': VW_1996 })
+    vi.stubGlobal('fetch', fn)
+    const r = await escolherMelhorFipe({
+      senatran: { descricaoMarcaModelo: 'VW/GOL 1000', descricaoTipoVeiculo: 'AUTOMOVEL', anoModelo: 1996, cilindrada: 999 },
+      wdapi: { marca: 'VW', MODELO: 'GOL 1000', anoModelo: '1996', fipe: { dados: [] } },
+      fipeApiUrl: 'http://fipe', fipeApiToken: 't',
+    })
+    const codigos = (r.candidatos || []).map((c: any) => c.codigo_fipe)
+    expect(codigos).not.toContain('005070-9')
+    expect(codigos).not.toContain('005071-7')
+  })
+})

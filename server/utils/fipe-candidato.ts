@@ -93,14 +93,15 @@ export interface FipeMelhorCandidatoInput {
 // tokens acabam pensando): por isso sem temperature, thinking desligado e o
 // texto lido do bloco 'text', onde quer que ele esteja.
 export const HAIKU_MODEL = 'claude-haiku-5-5'
-// Juiz da FIPE em Fable 5.1 (pedido do Cesar, 04/nov: usar o credito de API).
-// O Fable NAO aceita thinking 'disabled' (400): vai 'adaptive' com effort baixo,
-// e max_tokens maior porque o pensamento conta nele. Medido: ~3 s por decisao.
+// Juiz da FIPE em Opus 5.5 (pedido do Cesar, 01/dez; de 04/nov a 30/nov foi o
+// Fable 5.1). O Opus 5.5 NAO aceita thinking 'disabled' nem temperature (400):
+// vai 'adaptive' com effort 'low' explicito (o padrao dele e 'medium'), e
+// max_tokens maior porque o pensamento conta nele.
 // Revisor do DETRAN e agrupador de recall seguem no Haiku (HAIKU_MODEL).
-export const FIPE_JUIZ_MODEL = 'claude-fable-5-1'
+export const FIPE_JUIZ_MODEL = 'claude-opus-5-5'
 export const FIPE_JUIZ_MAX_TOKENS = 2000
-// Fable responde em ~3 s; 15 s de folga sem segurar a entrega (a fila do
-// relatorio e assincrona, o cliente nao espera este fetch na tela).
+// O Fable respondia em ~3 s com effort low; 15 s de folga sem segurar a entrega
+// (a fila do relatorio e assincrona, o cliente nao espera este fetch na tela).
 export const HAIKU_TIMEOUT_MS = 15000
 // fipe-api tem timeout proprio: a frio ela passou de 3 s, o funil caia no
 // fallback e o valor virava o melhor score da fonte livre.
@@ -121,6 +122,34 @@ function parseValorReais(texto: string | null | undefined): number | null {
 // que deve abortar o funil TODO e cair no fallback, em vez de tentar montar
 // o universo so com os poucos candidatos da wdapi (que e exatamente o
 // problema que a gente esta tentando resolver).
+const MESES_REFERENCIA: Record<string, number> = {
+  janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6,
+  julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12,
+}
+
+/** "novembro de 2026" -> numero que cresce com o tempo; -1 quando nao da pra ler. */
+export function ordemMesReferencia(mes: string | null | undefined): number {
+  const t = String(mes || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const m = t.match(/([a-z]+)\s+de\s+(\d{4})/)
+  if (!m || !MESES_REFERENCIA[m[1]]) return -1
+  return Number(m[2]) * 12 + MESES_REFERENCIA[m[1]]
+}
+
+/**
+ * Um candidato por codigo FIPE: o do mes de referencia mais recente. Quando a
+ * FIPE renomeia o modelo, a fipe-api devolve o mesmo codigo duas vezes, com o
+ * nome e o valor de um mes antigo depois do atual, e o antigo ganhava (Royal
+ * Enfield, 01/12/2026: valor de outubro/2025 no lugar do de novembro/2026).
+ */
+export function soMesMaisRecente<T extends { codigo_fipe: string; mes_referencia?: string | null }>(lista: T[]): T[] {
+  const porCodigo = new Map<string, T>()
+  for (const c of lista) {
+    const atual = porCodigo.get(c.codigo_fipe)
+    if (!atual || ordemMesReferencia(c.mes_referencia) > ordemMesReferencia(atual.mes_referencia)) porCodigo.set(c.codigo_fipe, c)
+  }
+  return [...porCodigo.values()]
+}
+
 async function buscarUniversoFipeApi(
   marca: string,
   ano: string | number,
@@ -139,7 +168,7 @@ async function buscarUniversoFipeApi(
     if (!res.ok) return null
     const body = await res.json()
     const lista = Array.isArray(body?.data) ? body.data : []
-    return lista
+    return soMesMaisRecente(lista
       .filter((item: any) => item?.codigo_fipe && item?.modelo)
       .map((item: any) => ({
         codigo_fipe: String(item.codigo_fipe),
@@ -148,7 +177,7 @@ async function buscarUniversoFipeApi(
         texto_valor: null,
         combustivel: item.combustivel ?? null,
         mes_referencia: item.mes_referencia ?? null,
-      }))
+      })))
   } catch {
     return null
   } finally {
@@ -720,6 +749,13 @@ function tokensDoModelo(descricao: unknown): string[] {
   const bruto = String(descricao ?? '').toUpperCase()
   const semMarca = bruto.includes('/') ? bruto.slice(bruto.indexOf('/') + 1) : bruto
   const partes = semMarca.split(/[^A-Z0-9.]+/).filter(Boolean)
+  // Marca abreviada que repete parte do nome no modelo ("RE/ROYAL HUNTER 350"):
+  // a palavra da marca nao e o nome do modelo.
+  const marcaCheia = bruto.includes('/') ? ALIAS_MARCA_MOTO[bruto.slice(0, bruto.indexOf('/')).trim()] : undefined
+  if (marcaCheia) {
+    const palavras = new Set(marcaCheia.split(/\s+/))
+    while (partes.length > 1 && palavras.has(partes[0])) partes.shift()
+  }
   return partes
     // Letra solta so fica quando vem antes de numero ("L 2638", "F 4000"): e prefixo do nome.
     .filter((t, i) => (t.length >= 2 || (/^[A-Z]$/.test(t) && /^\d{3,5}$/.test(partes[i + 1] || ''))) && !VERSAO_GENERICA.has(t))
@@ -734,7 +770,9 @@ function filtrarPorTokensDoModelo(universo: FipeCandidato[], tokens: string[]): 
   // Sport"): casa pelo comeco do nome so com letras e numeros. So nome misto
   // (letra + numero) e de 4+ caracteres, pra "R" nao casar com tudo.
   const colado = /[A-Z]/i.test(nome) && /\d/.test(nome) && soAlnum(nome).length >= 4 ? soAlnum(nome) : null
-  const comNome = universo.filter((c) => new RegExp(`\\b${escapeRegex(nome)}`, 'i').test(c.modelo) || nomeCasa(c.modelo, nome)
+  // Palavra inteira: "GOL" nao casa com "Golf" nem "SUPER" com "Supernova"
+  // (01/12/2026). Numero colado depois do nome continua valendo ("CB300R").
+  const comNome = universo.filter((c) => new RegExp(`\\b${escapeRegex(nome)}(?![A-Za-zÀ-ÿ])`, 'i').test(c.modelo) || nomeCasa(c.modelo, nome)
     || (!!colado && soAlnum(c.modelo).startsWith(colado)))
   if (!comNome.length) return []
   if (tokens.length < 2) return comNome
@@ -1142,12 +1180,18 @@ const ALIAS_MARCA_CAMINHAO: Record<string, string> = {
   'M.BENZ': 'MERCEDES-BENZ', MBENZ: 'MERCEDES-BENZ', MB: 'MERCEDES-BENZ', MERCEDES: 'MERCEDES-BENZ', 'MERCEDES-BENZ': 'MERCEDES-BENZ',
   IVECOFIAT: 'IVECO', 'IVECO-FIAT': 'IVECO',
 }
+// Marca de moto abreviada no registro ("RE/SUPER METEOR 650"). A fipe-api casa
+// "RE" por aproximacao com McLaren, Renault e outras, e a moto ficava sem FIPE
+// (caso real de 01/12/2026).
+const ALIAS_MARCA_MOTO: Record<string, string> = {
+  RE: 'ROYAL ENFIELD',
+}
 export function marcaParaFipeApi(marca: string | null | undefined, tabela: TabelaFipe = 'carros'): string {
   const m = String(marca || '').trim()
   if (tabela === 'caminhoes') return ALIAS_MARCA_CAMINHAO[m.toUpperCase()] || m.toUpperCase()
   // A busca por marca na fipe-api ignora caixa: HONDA serve pra moto. So nao
   // pode virar o nome da tabela de carros.
-  if (tabela === 'motos') return m
+  if (tabela === 'motos') return ALIAS_MARCA_MOTO[m.toUpperCase()] || m
   return ALIAS_MARCA_FIPE[m.toUpperCase()] || m
 }
 

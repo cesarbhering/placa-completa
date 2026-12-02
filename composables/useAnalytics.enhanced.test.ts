@@ -49,7 +49,7 @@ describe('enhanced conversions na compra', () => {
     const chamadas = w.gtag.mock.calls
     expect(chamadas[0]).toEqual(['set', 'user_data', { sha256_email_address: esperado }])
     expect(chamadas[1][0]).toBe('event')
-    expect(chamadas[1][1]).toBe('conversion')
+    expect(chamadas[1][1]).toBe('purchase')
     expect(w.uetq.push.mock.calls[0]).toEqual(['set', { pid: { em: esperado } }])
     expect(w.uetq.push.mock.calls[1][1]).toBe('purchase')
     expect(JSON.stringify([chamadas, w.uetq.push.mock.calls, w.fbq.mock.calls]).toLowerCase()).not.toContain('teste@exemplo')
@@ -59,7 +59,7 @@ describe('enhanced conversions na compra', () => {
     const w = ambiente()
     useAnalytics().trackConversionPaga('tok_ec_2', 'completa', 4490, undefined, { emailSha256: HASH_TESTE })
     expect(w.gtag.mock.calls[0]).toEqual(['set', 'user_data', { sha256_email_address: HASH_TESTE }])
-    expect(w.gtag).toHaveBeenCalledWith('event', 'conversion', expect.objectContaining({ transaction_id: 'tok_ec_2' }))
+    expect(w.gtag).toHaveBeenCalledWith('event', 'purchase', expect.objectContaining({ transaction_id: 'tok_ec_2' }))
   })
 
   it('sem e-mail: nada de user_data nem pid', () => {
@@ -67,7 +67,7 @@ describe('enhanced conversions na compra', () => {
     useAnalytics().trackConversionPaga('tok_ec_3', 'completa', 4490, undefined, { email: '', emailSha256: null })
     expect(w.gtag.mock.calls.some((c: any[]) => c[0] === 'set')).toBe(false)
     expect(w.uetq.push.mock.calls.some((c: any[]) => c[0] === 'set')).toBe(false)
-    expect(w.gtag).toHaveBeenCalledWith('event', 'conversion', expect.anything())
+    expect(w.gtag).toHaveBeenCalledWith('event', 'purchase', expect.anything())
   })
 
   it('hash invalido do servidor e ignorado', () => {
@@ -81,7 +81,7 @@ describe('enhanced conversions na compra', () => {
     const a = useAnalytics()
     await a.trackConversionPaga('tok_ec_5', 'completa', 4490, undefined, { email: 'teste@exemplo.com' })
     await a.trackConversionPaga('tok_ec_5', 'completa', 4490, undefined, { email: 'teste@exemplo.com' })
-    expect(w.gtag.mock.calls.filter((c: any[]) => c[1] === 'conversion')).toHaveLength(1)
+    expect(w.gtag.mock.calls.filter((c: any[]) => c[1] === 'purchase')).toHaveLength(1)
   })
 })
 
@@ -104,6 +104,13 @@ describe('conversao secundaria Pix gerado', () => {
     expect(w.gtag).toHaveBeenCalledTimes(1)
   })
 
+  it('old Google Ads account: does not fire nor mark the order', () => {
+    const w = ambiente({ awPixGeradoSendTo: 'AW-18330779331/rotulo-antigo' })
+    expect(trackConversaoPixGerado('tok_pix_antiga')).toBe(false)
+    expect(w.gtag).not.toHaveBeenCalled()
+    expect(globalThis.localStorage.getItem('pc_conv_pix_tok_pix_antiga')).toBeNull()
+  })
+
   it('label vazio: nao dispara nem marca o pedido', () => {
     const w = ambiente({ awPixGeradoSendTo: '' })
     expect(trackConversaoPixGerado('tok_pix_3')).toBe(false)
@@ -115,7 +122,8 @@ describe('conversao secundaria Pix gerado', () => {
     const w = ambiente({ awPixGeradoSendTo: LABEL })
     trackConversaoPixGerado('tok_pix_4')
     useAnalytics().trackConversionPaga('tok_pix_4', 'completa', 4490)
-    expect(w.gtag.mock.calls.filter((c: any[]) => c[1] === 'conversion')).toHaveLength(2)
+    expect(w.gtag.mock.calls.filter((c: any[]) => c[1] === 'conversion')).toHaveLength(1)
+    expect(w.gtag.mock.calls.filter((c: any[]) => c[1] === 'purchase')).toHaveLength(1)
   })
 
   it('homolog/staging (gated): nao dispara', () => {
