@@ -1,1 +1,232 @@
-[]
+[
+  {
+    "slug": "recall-ford-f-150-2026-10-14",
+    "title": "Recall Ford F-150",
+    "metaDescription": "Recall Ford F-150: o defeito, o risco e o que o dono deve fazer. Veja se consta para a sua placa.",
+    "publishedAt": "2026-12-02",
+    "categoria": "Recall",
+    "capa": {
+      "src": "/images/blog/recall-padrao.png",
+      "og": "/images/blog/recall-padrao-1200.png",
+      "largura": 1600,
+      "altura": 836,
+      "alt": "Recall Ford F-150"
+    },
+    "content": [
+      {
+        "type": "intro",
+        "text": "A Ford anunciou em 14/10/2026 um chamado de recall para o modelo F-150 (2023 a 2026)."
+      },
+      {
+        "type": "heading",
+        "heading": "O defeito em linguagem simples",
+        "text": "REVISAR: explicar o defeito em linguagem simples."
+      },
+      {
+        "type": "heading",
+        "heading": "O que o dono deve fazer",
+        "text": "REVISAR: orientação ao dono.\n\nO reparo é gratuito na rede autorizada. Confirme pelo chassi se o seu carro consta na campanha."
+      },
+      {
+        "type": "heading",
+        "heading": "Vai comprar um desses carros usados?",
+        "text": "Antes de fechar negócio, **veja se consta recall para a placa** e pergunte ao vendedor se o atendimento já foi feito. O aviso indica que o carro consta em campanha, não que o reparo esteja pendente."
+      },
+      {
+        "type": "cta",
+        "text": "Veja se consta recall para a sua placa. A consulta é grátis.",
+        "ctaLabel": "Consultar placa grátis",
+        "ctaTo": "/"
+      },
+      {
+        "type": "heading",
+        "heading": "Fonte",
+        "text": "Comunicado oficial: https://www.ford.com.br/servico-ao-cliente/recall/2026/ford-f-150-modelos-2023-2026/"
+      }
+    ]
+  },
+  {
+    "slug": "recall-ford-edge-2026-10-15",
+    "title": "Recall Ford Edge",
+    "metaDescription": "Recall Ford Edge: o defeito, o risco e o que o dono deve fazer. Veja se consta para a sua placa.",
+    "publishedAt": "2026-12-02",
+    "categoria": "Recall",
+    "capa": {
+      "src": "/images/blog/recall-padrao.png",
+      "og": "/images/blog/recall-padrao-1200.png",
+      "largura": 1600,
+      "altura": 836,
+      "alt": "Recall Ford Edge"
+    },
+    "content": [
+      {
+        "type": "intro",
+        "text": "A Ford anunciou em 15/10/2026 um chamado de recall para o modelo Edge (vários anos)."
+      },
+      {
+        "type": "heading",
+        "heading": "O defeito em linguagem simples",
+        "text": "REVISAR: explicar o defeito em linguagem simples."
+      },
+      {
+        "type": "heading",
+        "heading": "O que o dono deve fazer",
+        "text": "REVISAR: orientação ao dono.\n\nO reparo é gratuito na rede autorizada. Confirme pelo chassi se o seu carro consta na campanha."
+      },
+      {
+        "type": "heading",
+        "heading": "Vai comprar um desses carros usados?",
+        "text": "Antes de fechar negócio, **veja se consta recall para a placa** e pergunte ao vendedor se o atendimento já foi feito. O aviso indica que o carro consta em campanha, não que o reparo esteja pendente."
+      },
+      {
+        "type": "cta",
+        "text": "Veja se consta recall para a sua placa. A consulta é grátis.",
+        "ctaLabel": "Consultar placa grátis",
+        "ctaTo": "/"
+      },
+      {
+        "type": "heading",
+        "heading": "Fonte",
+        "text": "Comunicado oficial: https://www.ford.com.br/servico-ao-cliente/recall/2026/ford-edge-modelos-2016-2018/"
+      }
+    ]
+  },
+  {
+    "slug": "recall-ford-bronco-sport-maverick-2026-10-27",
+    "title": "Recall Ford Bronco Sport e Maverick",
+    "metaDescription": "Recall Ford Bronco Sport e Maverick: o defeito, o risco e o que o dono deve fazer. Veja se consta para a sua placa.",
+    "publishedAt": "2026-12-02",
+    "categoria": "Recall",
+    "capa": {
+      "src": "/images/blog/recall-padrao.png",
+      "og": "/images/blog/recall-padrao-1200.png",
+      "largura": 1600,
+      "altura": 836,
+      "alt": "Recall Ford Bronco Sport e Maverick"
+    },
+    "content": [
+      {
+        "type": "intro",
+        "text": "A Ford anunciou em 27/10/2026 um chamado de recall para os modelos Bronco Sport (2025 a 2026) e Maverick (2025 a 2026)."
+      },
+      {
+        "type": "heading",
+        "heading": "O defeito em linguagem simples",
+        "text": "REVISAR: explicar o defeito em linguagem simples."
+      },
+      {
+        "type": "heading",
+        "heading": "O que o dono deve fazer",
+        "text": "REVISAR: orientação ao dono.\n\nO reparo é gratuito na rede autorizada. Confirme pelo chassi se o seu carro consta na campanha."
+      },
+      {
+        "type": "heading",
+        "heading": "Vai comprar um desses carros usados?",
+        "text": "Antes de fechar negócio, **veja se consta recall para a placa** e pergunte ao vendedor se o atendimento já foi feito. O aviso indica que o carro consta em campanha, não que o reparo esteja pendente."
+      },
+      {
+        "type": "cta",
+        "text": "Veja se consta recall para a sua placa. A consulta é grátis.",
+        "ctaLabel": "Consultar placa grátis",
+        "ctaTo": "/"
+      },
+      {
+        "type": "heading",
+        "heading": "Fonte",
+        "text": "Comunicado oficial: https://www.ford.com.br/servico-ao-cliente/recall/2026/ford-bronco-sport-modelo-2025-ford-maverick-modelo-2025/"
+      }
+    ]
+  },
+  {
+    "slug": "recall-toyota-toyota-rav4-plug-in-hybrid-2026-10-29",
+    "title": "Recall Toyota TOYOTA - RAV4 PLUG-IN HYBRID",
+    "metaDescription": "Recall Toyota TOYOTA - RAV4 PLUG-IN HYBRID: o defeito, o risco e o que o dono deve fazer. Veja se consta para a sua placa.",
+    "publishedAt": "2026-12-02",
+    "categoria": "Recall",
+    "capa": {
+      "src": "/images/blog/recall-padrao.png",
+      "og": "/images/blog/recall-padrao-1200.png",
+      "largura": 1600,
+      "altura": 836,
+      "alt": "Recall Toyota TOYOTA - RAV4 PLUG-IN HYBRID"
+    },
+    "content": [
+      {
+        "type": "intro",
+        "text": "A Toyota anunciou em 29/10/2026 um chamado de recall para o modelo TOYOTA - RAV4 PLUG-IN HYBRID (2026)."
+      },
+      {
+        "type": "heading",
+        "heading": "O defeito em linguagem simples",
+        "text": "REVISAR: explicar o defeito em linguagem simples."
+      },
+      {
+        "type": "heading",
+        "heading": "O que o dono deve fazer",
+        "text": "REVISAR: orientação ao dono.\n\nO reparo é gratuito na rede autorizada. Confirme pelo chassi se o seu carro consta na campanha."
+      },
+      {
+        "type": "heading",
+        "heading": "Vai comprar um desses carros usados?",
+        "text": "Antes de fechar negócio, **veja se consta recall para a placa** e pergunte ao vendedor se o atendimento já foi feito. O aviso indica que o carro consta em campanha, não que o reparo esteja pendente."
+      },
+      {
+        "type": "cta",
+        "text": "Veja se consta recall para a sua placa. A consulta é grátis.",
+        "ctaLabel": "Consultar placa grátis",
+        "ctaTo": "/"
+      },
+      {
+        "type": "heading",
+        "heading": "Fonte",
+        "text": "Comunicado oficial: https://media.toyota.com.br/c55ab8ff-e489-435b-9d1d-baacb35eb20e.pdf"
+      }
+    ]
+  },
+  {
+    "slug": "recall-ford-f-150-2026-11-03",
+    "title": "Recall Ford F-150",
+    "metaDescription": "Recall Ford F-150: o defeito, o risco e o que o dono deve fazer. Veja se consta para a sua placa.",
+    "publishedAt": "2026-12-02",
+    "categoria": "Recall",
+    "capa": {
+      "src": "/images/blog/recall-padrao.png",
+      "og": "/images/blog/recall-padrao-1200.png",
+      "largura": 1600,
+      "altura": 836,
+      "alt": "Recall Ford F-150"
+    },
+    "content": [
+      {
+        "type": "intro",
+        "text": "A Ford anunciou em 03/11/2026 um chamado de recall para o modelo F-150 (2025 a 2026)."
+      },
+      {
+        "type": "heading",
+        "heading": "O defeito em linguagem simples",
+        "text": "REVISAR: explicar o defeito em linguagem simples."
+      },
+      {
+        "type": "heading",
+        "heading": "O que o dono deve fazer",
+        "text": "REVISAR: orientação ao dono.\n\nO reparo é gratuito na rede autorizada. Confirme pelo chassi se o seu carro consta na campanha."
+      },
+      {
+        "type": "heading",
+        "heading": "Vai comprar um desses carros usados?",
+        "text": "Antes de fechar negócio, **veja se consta recall para a placa** e pergunte ao vendedor se o atendimento já foi feito. O aviso indica que o carro consta em campanha, não que o reparo esteja pendente."
+      },
+      {
+        "type": "cta",
+        "text": "Veja se consta recall para a sua placa. A consulta é grátis.",
+        "ctaLabel": "Consultar placa grátis",
+        "ctaTo": "/"
+      },
+      {
+        "type": "heading",
+        "heading": "Fonte",
+        "text": "Comunicado oficial: https://www.ford.com.br/servico-ao-cliente/recall/2026/ford-f-150-modelos-2025-e-2026/"
+      }
+    ]
+  }
+]
