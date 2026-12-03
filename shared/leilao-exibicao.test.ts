@@ -24,6 +24,30 @@ describe('card de leilao sem valor em R$ (decisao 01/out)', () => {
   })
 })
 
+describe('auction card: the sale price reported by the auction house shows (owner, 03/12/2026)', () => {
+  it('valor_venda becomes a "Valor de venda" row in reais, labeled as reported by the house', () => {
+    const d = detalhesLegiveis({ monta: 'média monta', valor_venda: 17000 })
+    expect(d.map((x) => `${x.rotulo}: ${x.valor}`.replace(/\s/g, ' '))).toEqual([
+      'Monta: Média monta',
+      'Valor de venda: R$ 17.000,00 (informado pela leiloeira, sem comissão e taxas)',
+    ])
+  })
+  it('accepts the value as a numeric string with cents', () => {
+    const d = detalhesLegiveis({ valor_venda: '9850.50' })
+    expect(d.map((x) => x.valor.replace(/\s/g, ' '))).toEqual(['R$ 9.850,50 (informado pela leiloeira, sem comissão e taxas)'])
+  })
+  it('ignores a missing, zero, negative or non-numeric sale price', () => {
+    for (const v of [0, -1, null, '', true, 'R$ 17.000,00', 'vendido', Number.NaN]) {
+      expect(detalhesLegiveis({ valor_venda: v })).toEqual([])
+    }
+  })
+  it('other money fields stay hidden (opening bid, appraisal, old valor_final)', () => {
+    const d = detalhesLegiveis({ valor_venda: 17000, valor_final: 'R$ 18.500,00', valor: 18500, observacao: 'Lance inicial: R$ 9.900,00' })
+    expect(d).toHaveLength(1)
+    expect(d[0].rotulo).toBe('Valor de venda')
+  })
+})
+
 describe('card de passagem: gravidade e detalhes (18/out/2026, caso GDL8A24)', () => {
   const det = { km: 6978, status: 'encerrado', sucata: false, condicao: 'SINISTRADO MEDIA MONTA', desfecho: 'vendido', judicial: false, combustivel: 'FLEX', possui_chave: true, subcategoria: 'Veículos Sinistrados' }
   it('lista rotulo e valor na ordem, sem status, com acento e km comparado', async () => {
