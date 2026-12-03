@@ -21,7 +21,7 @@ describe('blog', () => {
   })
   it('post da eleicao 2026: neutro, com fontes e sem travessao', () => {
     const p = findBlogPost('eleicao-2026-o-que-muda-no-preco-do-carro-usado')!
-    expect(p).toBe(blogPosts[2])
+    expect(p).toBe(blogPosts[3])
     const tudo = JSON.stringify(p)
     expect(tudo).not.toContain('\u2014')
     expect(tudo).not.toMatch(/SENATRAN|DETRAN/i)
@@ -30,7 +30,7 @@ describe('blog', () => {
   })
   it('post da Black Friday: estilo do Cesar, sem travessao, sem fonte, sem preco', () => {
     const p = findBlogPost('black-friday-carro-usado-golpe-anuncio')!
-    expect(p).toBe(blogPosts[1])
+    expect(p).toBe(blogPosts[2])
     const tudo = JSON.stringify(p)
     expect(tudo).not.toContain('\u2014')
     expect(tudo).not.toMatch(/SENATRAN|DETRAN|39,90|44,90|29,90/i)
@@ -53,7 +53,7 @@ describe('blog', () => {
 
   it('GTA 6 post: study with sources, tables from the saved data, no dash, no product price, no source of the registry', () => {
     const p = findBlogPost('gta-6-carro-usado-o-que-os-dados-dizem')!
-    expect(p).toBe(blogPosts[0])
+    expect(p).toBe(blogPosts[1])
     const tudo = JSON.stringify(p)
     expect(tudo).not.toContain('\u2014')
     expect(tudo).not.toContain('\u2013')
@@ -68,6 +68,30 @@ describe('blog', () => {
     // Every external figure has its source listed.
     const fontes = p.content.find((s) => s.heading === 'Fontes')!.text!
     for (const dominio of ['doi.org/10.1002/soej.12139', 'doi.org/10.1177/1477370817717070', 'iihs.org', 'portaldotransito.com.br', 'vrum.com.br', 'theloadout.com']) expect(fontes).toContain(dominio)
+    expect(p.content.some((s) => s.type === 'faq')).toBe(true)
+    expect(p.content.some((s) => s.type === 'cta' && s.ctaTo === '/')).toBe(true)
+  })
+  it('IPVA 2027 electric car post: one row per state, official sources, link to /ipva-2027, house copy rules', () => {
+    const p = findBlogPost('ipva-2027-carro-eletrico-estados')!
+    expect(p).toBe(blogPosts[0])
+    const tudo = JSON.stringify(p)
+    expect(tudo).not.toContain('—')
+    expect(tudo).not.toContain('–')
+    expect(tudo).not.toContain('!')
+    expect(tudo).not.toMatch(/SENATRAN|DETRAN|39,90|44,90|29,90/i)
+    expect(p.title + p.metaDescription + (p.seoTitles || []).join(' ')).not.toMatch(/gr[aá]tis/i)
+    expect(p.categoria).toBe('Estudos')
+    // The state table: the 27 states once each, three columns.
+    const tabela = p.content.find((s) => s.type === 'table')!
+    expect(tabela.columns).toHaveLength(3)
+    const ufs = tabela.rows!.map((r) => r[0].match(/\(([A-Z]{2})\)$/)?.[1])
+    expect(ufs).toHaveLength(27)
+    expect(new Set(ufs)).toEqual(new Set(['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']))
+    for (const r of tabela.rows!) expect(r).toHaveLength(3)
+    expect(tudo).toContain('](/ipva-2027)')
+    // Every rule has its official source listed.
+    const fontes = p.content.find((s) => s.heading === 'Fontes')!.text!
+    for (const dominio of ['alerj.rj.gov.br', 'al.sp.gov.br', 'almg.gov.br']) expect(fontes).toContain(dominio)
     expect(p.content.some((s) => s.type === 'faq')).toBe(true)
     expect(p.content.some((s) => s.type === 'cta' && s.ctaTo === '/')).toBe(true)
   })
