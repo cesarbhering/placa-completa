@@ -25,11 +25,26 @@ export const ROTULO_DETALHE: Record<string, string> = {
   judicial: 'Leilão judicial',
   patio: 'Pátio',
   desfecho: 'Desfecho',
+  // Owner, 03/12/2026: the price PAID for the vehicle shows when the house
+  // publishes it (winning bid, without commission and fees). Opening bid,
+  // appraisal and any other money field stay out (semValorEmReais below).
+  valor_venda: 'Valor de venda',
   observacao: 'Observação',
 }
 const ORDEM_DETALHE = Object.keys(ROTULO_DETALHE)
 
 const TEM_REAIS = /R\$\s*\d|\d\s*reais\b/i
+
+/** Sale price as a positive number: a number, or a plain numeric string ("9850.50"). Anything else: null. */
+function valorVendaNumero(v: unknown): number | null {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\d+(\.\d{1,2})?$/.test(v.trim()) ? Number(v.trim()) : NaN
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** 17000 -> "R$ 17.000,00". */
+function reais(n: number): string {
+  return `R$ ${n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
 
 /**
  * Tira do texto os trechos com valor em reais ("Lance inicial: R$ 12.000,00").
@@ -98,7 +113,11 @@ export function detalhesLegiveis(bruto: unknown, op: { kmAtual?: { km: number; d
     const rotulo = ROTULO_DETALHE[k]
     if (vistos.has(rotulo)) continue // categoria x subcategoria: so a primeira
     let valor: string | null
-    if (typeof v === 'boolean') valor = v ? 'Sim' : 'Não'
+    if (k === 'valor_venda') {
+      const n = valorVendaNumero(v)
+      if (n === null) continue
+      valor = `${reais(n)} (informado pela leiloeira, sem comissão e taxas)`
+    } else if (typeof v === 'boolean') valor = v ? 'Sim' : 'Não'
     else if (k === 'km') {
       const n = Number(String(v).replace(/\D/g, ''))
       if (!Number.isFinite(n) || n <= 0) continue
@@ -147,7 +166,8 @@ export function explicaGravidade(nivel: unknown): string | null {
 //
 // REVERTE a regra antiga de mascarar a casa privada como "Leiloeira
 // particular": o card mostra o nome da CASA. O leiloeiro (a pessoa) de casa
-// privada continua fora. Continua SEM valor em R$. DETRAN segue "Detran UF".
+// privada continua fora. Valor em R$ so o de venda informado pela leiloeira
+// (detalhes.valor_venda, desde 03/12/2026). DETRAN segue "Detran UF".
 
 /** Nome de exibicao das casas privadas, pela chave `fonte` do indice. */
 export const NOME_CASA_LEILAO: Record<string, string> = {
