@@ -1273,6 +1273,10 @@ watch(entregue, (v) => { if (v) sincronizarChecklist() })
 
 // ---------- valor e custo ----------
 const vc = computed(() => data.value?.valorCusto ?? null)
+// Correcoes feitas depois da entrega ("Atualizado em dd/mm/aaaa"). A API ja
+// manda a lista conferida (shared/atualizacoes-relatorio.ts).
+const atualizacoes = computed<{ data: string; texto: string }[]>(() =>
+  Array.isArray((data.value as any)?.atualizacoes) ? (data.value as any).atualizacoes : [])
 
 // Versao FIPE nao identificada com seguranca. Vale pro que vier daqui pra
 // frente E pros relatorios ja gravados: o snapshot e imutavel, entao um
@@ -2495,6 +2499,13 @@ onUnmounted(() => {
           <p class="rel__doc-validade">
             Este documento retrata a situação do veículo na data e hora de emissão.
           </p>
+          <!-- Correcao feita depois da entrega: quem volta ao link (ou imprime)
+               ve o que mudou e quando. Sai tambem no papel. -->
+          <div v-if="atualizacoes.length" class="rel__atualizacao" role="note">
+            <p v-for="(a, i) in atualizacoes" :key="i">
+              <strong>Atualizado em {{ a.data }}.</strong> {{ a.texto }}
+            </p>
+          </div>
 
           <div class="rel__acoes">
             <button type="button" class="rel__btn rel__btn--mini" @click="imprimir">Imprimir</button>
@@ -3776,6 +3787,21 @@ $fonte: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     margin: 8px 2px 0;
     font-size: calc(12.5px * var(--rel-fs, 1));
     color: $c-graphite;
+  }
+
+  &__atualizacao {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border: 1px solid $c-hair;
+    border-radius: 12px;
+    background: $c-cloud;
+    font-size: calc(13.5px * var(--rel-fs, 1));
+    line-height: 1.45;
+    color: $c-graphite;
+
+    p { margin: 0; }
+    p + p { margin-top: 6px; }
+    strong { color: $c-ink; font-weight: 600; }
   }
 
   @media (max-width: 640px) {

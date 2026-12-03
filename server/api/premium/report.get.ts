@@ -23,6 +23,7 @@ import { colunaAbPrecoSelect } from '../../utils/ab-preco'
 import { lerPlacaCacheParaRelatorio, motorDoPayload } from '../../utils/placa-lookup'
 import { cfgHistorico } from '../../utils/parceiro-historico-env'
 import { historicoLeilaoComHistorico, historicoVeicularParaTela, historicoDoVeiculo } from '../../../shared/historico-veicular'
+import { atualizacoesParaExibir } from '../../../shared/atualizacoes-relatorio'
 
 // Dados do relatorio premium pelo token (superficie PAGA, token e a credencial).
 // O corte por plano acontece AQUI, no servidor: o que a basica nao comprou nunca
@@ -214,6 +215,8 @@ export default defineEventHandler(async (event) => {
   // Vehicle history partner block (owners, previous use, insurance), clean,
   // from the snapshot. Its auction part is merged into historicoLeilao below.
   let historicoVeicular: any = null
+  // Correcoes feitas depois da entrega (shared/atualizacoes-relatorio.ts).
+  let atualizacoes: unknown = null
 
   if (!pendente && pedido.status === 'entregue') {
     if (pedido.relatorio_snapshot) {
@@ -228,6 +231,7 @@ export default defineEventHandler(async (event) => {
       // comprou (a regra do snapshot imutavel vale aqui tambem).
       historicoLeilao = snap.historicoLeilao ?? null
       historicoVeicular = snap.historicoVeicular ?? null
+      atualizacoes = snap.atualizacoes ?? null
       recall = snap.recall ?? null
       recallAutoritativo = snap.recallAutoritativo ?? null
       recallMontadora = snap.recallMontadora ?? null
@@ -499,6 +503,8 @@ export default defineEventHandler(async (event) => {
     historicoLeilao: historicoLgpd(historicoLeilaoComHistorico(historicoLeilao, historicoParaLeilao, { chassi: respConsulta?.chassi ?? null })),
     // Owners, previous use and insurance: allow-list of fields, never a name or document.
     historicoVeicular: historicoVeicularParaTela(historicoVeicular),
+    // "Atualizado em dd/mm/aaaa": correcao gravada por nos depois da entrega.
+    atualizacoes: atualizacoesParaExibir(atualizacoes),
     recall,
     recallAutoritativo,
     recallMontadora,
