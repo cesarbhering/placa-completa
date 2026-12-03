@@ -1,4 +1,4 @@
-// Reserva de hash GCC (2 hashes de frente; repoe ate ter 2 utilizaveis). Este arquivo comeca pelo pedaco
+// Reserva de hash GCC (5 hashes de frente; repoe ate ter 5 utilizaveis). Este arquivo comeca pelo pedaco
 // puro e testavel: ler o exp do JWT do hash pra saber ate quando ele vale. O
 // repositor e o consumo entram depois (dependem do fluxo GCC do senatran-consulta).
 
@@ -49,12 +49,12 @@ export function validadeDaReserva(hash: string | null | undefined, agora: Date =
 }
 
 /**
- * Reserva alvo: 2 hashes de frente (Cesar, 16/out: o GCC anda instavel, e com
- * ~13 vendas por dia os 2 giram bem antes das 24h de validade). Historico: em
- * 05/out era 1 de frente, porque com 3 a 5 vendas por dia sobravam hashes que
- * venciam sem uso (~R$7 cada). Repoe ate ter 2 utilizaveis.
+ * Reserva alvo: 5 hashes de frente (Cesar, 03/12/2026: com so 2 ficavamos
+ * refens do GCC; com as vendas de hoje os 5 giram com folga antes das 24h de
+ * validade). Historico: 1 de frente em 05/out (3 a 5 vendas por dia, sobravam
+ * hashes vencidos) e 2 em 16/out (GCC instavel). Repoe ate ter 5 utilizaveis.
  */
-export const RESERVA_ALVO = 2
+export const RESERVA_ALVO = 5
 
 /** Margem de vida minima pra consumir/contar um hash de reserva (1h). */
 const MARGEM_MS = 60 * 60 * 1000
@@ -190,7 +190,7 @@ export async function limparReservaVencida(supabase: any, ambiente: Ambiente): P
 }
 
 /**
- * Repoe a reserva so quando ela ZERA, ate o alvo (1), gerando hash no GCC. Teto DURO: no maximo
+ * Repoe a reserva ate o alvo (RESERVA_ALVO utilizaveis), gerando hash no GCC. Teto DURO: no maximo
  * RESERVA_ALVO POSTs por run. Para no primeiro erro do GCC (nao insiste, pra nao
  * empilhar chamadas quando o GCC esta fora). Atualiza a saude + dispara o alerta.
  * Fail-open pelo chamador: nunca lanca (a venda nao depende disto).
