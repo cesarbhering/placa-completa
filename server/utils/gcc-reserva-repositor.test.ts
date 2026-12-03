@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { reporReservaGcc, reivindicarReserva, limparReservaVencida } from './gcc-reserva'
 
-// Testa o repositor (top-up ate 2, teto duro, deteccao de GCC fora + alerta) e o
+// Testa o repositor (top-up ate 5, teto duro, deteccao de GCC fora + alerta) e o
 // claim atomico (wrapper da RPC). A concorrencia real e garantida no SQL
 // (`for update skip locked`); aqui cobrimos a logica volta.
 
@@ -58,24 +58,35 @@ const HASH_OK = 'h.eyJleHAiOjk5OTk5OTk5OTl9.s' // exp la no futuro (2286)
 afterEach(() => vi.unstubAllGlobals())
 
 describe('reporReservaGcc', () => {
-  it('reserva vazia: compra 2 (alvo 2)', async () => {
+  it('empty reserve: buys 5 (target 5)', async () => {
     const send = vi.fn(async () => {})
     const fetchImpl = vi.fn(async () => ({ status: 201, text: async () => JSON.stringify({ numero_hash_consulta: HASH_OK }) }))
     stubGlobais(fetchImpl, send)
     const supabase = makeSupabase({ count: 0, estado: { gcc_ok: true } })
     const r = await reporReservaGcc(supabase as any, 'producao')
-    expect(r.criados).toBe(2)
-    expect(r.reservaAtual).toBe(2)
+    expect(r.criados).toBe(5)
+    expect(r.reservaAtual).toBe(5)
     expect(r.gccOk).toBe(true)
-    expect(fetchImpl).toHaveBeenCalledTimes(2) // teto duro: 2 POSTs
-    expect(send).not.toHaveBeenCalled()        // GCC ok: sem alerta
+    expect(fetchImpl).toHaveBeenCalledTimes(5) // hard cap: 5 POSTs
+    expect(send).not.toHaveBeenCalled()        // GCC ok: no alert
   })
 
-  it('com 2 validos na reserva nao gera nada (nao chama o GCC)', async () => {
+  it('with 2 valid hashes (the old target) tops up 3 more to reach 5', async () => {
+    const send = vi.fn(async () => {})
+    const fetchImpl = vi.fn(async () => ({ status: 201, text: async () => JSON.stringify({ numero_hash_consulta: HASH_OK }) }))
+    stubGlobais(fetchImpl, send)
+    const supabase = makeSupabase({ count: 2, estado: { gcc_ok: true } })
+    const r = await reporReservaGcc(supabase as any, 'producao')
+    expect(r.criados).toBe(3)
+    expect(r.reservaAtual).toBe(5)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  it('with 5 valid hashes in the reserve buys nothing (does not call the GCC)', async () => {
     const send = vi.fn(async () => {})
     const fetchImpl = vi.fn()
     stubGlobais(fetchImpl, send)
-    const supabase = makeSupabase({ count: 2, estado: { gcc_ok: true } })
+    const supabase = makeSupabase({ count: 5, estado: { gcc_ok: true } })
     const r = await reporReservaGcc(supabase as any, 'producao')
     expect(r.criados).toBe(0)
     expect(fetchImpl).not.toHaveBeenCalled()
@@ -129,8 +140,8 @@ describe('limparReservaVencida', () => {
 
 
 // Regra do Cesar (05/out): consumir os hashes abertos em ordem (o que vence
-// primeiro) antes de comprar outro; so compra quando a reserva zera.
-describe('reserva com 3 validos: venda consome o mais antigo e NAO compra (sobram 2)', () => {
+// primeiro). A reposicao so compra ate o alvo (5 desde 03/12/2026), nunca alem.
+describe('reserve with 6 valid hashes: the sale takes the oldest and nothing is bought (5 left)', () => {
   // Banco em memoria com o mesmo criterio do SQL: claim = status reserva,
   // expira_em > agora+10min, ordem expira_em asc; contagem = mesmo filtro.
   function bancoEmMemoria(linhas: any[]) {
@@ -170,11 +181,14 @@ describe('reserva com 3 validos: venda consome o mais antigo e NAO compra (sobra
   }
   const em = (h: number) => new Date(Date.now() + h * 3600_000).toISOString()
 
-  it('pega o que vence primeiro e a reposicao nao chama o GCC', async () => {
+  it('takes the one that expires first and the top-up does not call the GCC', async () => {
     const fetchImpl = vi.fn()
     stubGlobais(fetchImpl, vi.fn(async () => {}))
     const db = bancoEmMemoria([
       { id: 'novo', status: 'reserva', ambiente: 'producao', expira_em: em(20), numero_hash_consulta: 'h-novo' },
+      { id: 'b', status: 'reserva', ambiente: 'producao', expira_em: em(18), numero_hash_consulta: 'h-b' },
+      { id: 'c', status: 'reserva', ambiente: 'producao', expira_em: em(15), numero_hash_consulta: 'h-c' },
+      { id: 'd', status: 'reserva', ambiente: 'producao', expira_em: em(14), numero_hash_consulta: 'h-d' },
       { id: 'meio', status: 'reserva', ambiente: 'producao', expira_em: em(12), numero_hash_consulta: 'h-meio' },
       { id: 'velho', status: 'reserva', ambiente: 'producao', expira_em: em(5), numero_hash_consulta: 'h-velho' },
     ])
@@ -186,7 +200,7 @@ describe('reserva com 3 validos: venda consome o mais antigo e NAO compra (sobra
     expect(db.linhas.find((l) => l.id === 'novo')?.status).toBe('reserva')
   })
 
-  it('1 valido (com 21 min de vida, caso do 41502): a venda consome e a reposicao compra 2 porque zerou', async () => {
+  it('1 valid hash (21 min left, case 41502): the sale takes it and the top-up buys 5 because the reserve emptied', async () => {
     const fetchImpl = vi.fn(async () => ({ status: 201, text: async () => JSON.stringify({ numero_hash_consulta: HASH_OK }) }))
     stubGlobais(fetchImpl, vi.fn(async () => {}))
     const db: any = bancoEmMemoria([
@@ -199,11 +213,11 @@ describe('reserva com 3 validos: venda consome o mais antigo e NAO compra (sobra
     })(db.from)
     expect((await reivindicarReserva(db, 'producao'))?.id).toBe('unico')
     const r = await reporReservaGcc(db, 'producao')
-    expect(r.criados).toBe(2)
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(r.criados).toBe(5)
+    expect(fetchImpl).toHaveBeenCalledTimes(5)
   })
 
-  it('hash com menos de 10 min nao conta: a venda nao usa e a reposicao compra 2', async () => {
+  it('a hash with less than 10 min left does not count: the sale skips it and the top-up buys 5', async () => {
     const fetchImpl = vi.fn(async () => ({ status: 201, text: async () => JSON.stringify({ numero_hash_consulta: HASH_OK }) }))
     stubGlobais(fetchImpl, vi.fn(async () => {}))
     const db: any = bancoEmMemoria([
@@ -216,7 +230,7 @@ describe('reserva com 3 validos: venda consome o mais antigo e NAO compra (sobra
     })(db.from)
     expect(await reivindicarReserva(db, 'producao')).toBeNull()
     const r = await reporReservaGcc(db, 'producao')
-    expect(r.criados).toBe(2)
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(r.criados).toBe(5)
+    expect(fetchImpl).toHaveBeenCalledTimes(5)
   })
 })

@@ -1,7 +1,7 @@
 import { ambienteDoCorpo } from '../../utils/gcc-reserva'
 import { assertAdminSecret } from '../../utils/admin-secret'
 
-// Mantem a RESERVA de hash GCC (1 de frente, so repoe quando zera). Batido pelo timer systemd
+// Mantem a RESERVA de hash GCC (RESERVA_ALVO de frente, hoje 5; repoe ate o alvo). Batido pelo timer systemd
 // (pc-gcc-reserva, a cada 10 min) e disparavel na mao. Roda: limpa reservas
 // vencidas (desperdicio, loga) -> repoe ate o teto (2) -> atualiza a saude do
 // GCC e dispara o alerta se estiver fora. A reposicao tambem acontece sozinha
