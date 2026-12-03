@@ -5,7 +5,7 @@ import ptMsgs from '../i18n/locales/pt-BR'
 
 describe('redes sociais', () => {
   it('perfis oficiais', () => {
-    expect(SAME_AS).toEqual(['https://www.linkedin.com/company/placacompleta/', 'https://x.com/PlacaCompleta', 'https://www.tiktok.com/@placacompleta/', 'https://www.instagram.com/placa.completa/'])
+    expect(SAME_AS).toEqual(['https://www.linkedin.com/company/placacompleta/', 'https://x.com/PlacaCompleta', 'https://www.tiktok.com/@placacompleta/', 'https://www.instagram.com/placa.completa/', 'https://chatgpt.com/b/placa-completa'])
   })
   it('rodape: links com aria-label, nova aba e rel seguro, SVG inline', () => {
     const app = readFileSync('app.vue', 'utf8')
