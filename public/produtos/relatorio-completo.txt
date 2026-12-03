@@ -16,7 +16,7 @@ O que inclui
 - Gravame e alienação fiduciária (veículo financiado)
 - Roubo e furto
 - Registro de leilão no documento
-- Histórico de leilão em duas bases cruzadas: a nossa, com mais de 2 milhões de registros de leilão, e uma base parceira premium, com fotos do lote quando existem
+- Histórico de leilão em duas bases cruzadas: a nossa, com mais de 2 milhões de registros de leilão, e uma base parceira premium, com fotos do lote e valor de venda quando a leiloeira publica
 - Indício de sinistro e indenização de seguradora
 - Histórico de donos: quantos foram, por quanto tempo e em que cidade
 - Uso anterior, como táxi, locadora ou frota
