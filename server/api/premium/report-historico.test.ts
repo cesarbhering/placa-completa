@@ -256,3 +256,19 @@ describe('report JSON with the calls made with the owner document', () => {
     }
   })
 })
+
+describe('report JSON: correcoes feitas depois da entrega (snapshot.atualizacoes)', () => {
+  beforeEach(() => { runtime.parceiroHistoricoLigado = ''; runtime.parceiroHistoricoKey = ''; jobs = [] })
+
+  it('sai a lista conferida, com a data de Brasilia', async () => {
+    comPedido({}, { atualizacoes: [{ em: '2026-12-03T20:30:00Z', texto: 'Corrigimos a versão FIPE.' }, { em: '2023 (estimado)', texto: 'sem data ISO' }] })
+    const r: any = await handler({} as any)
+    expect(r.atualizacoes).toEqual([{ data: '03/12/2026', texto: 'Corrigimos a versão FIPE.' }])
+  })
+
+  it('sem correcao: lista vazia', async () => {
+    comPedido()
+    const r: any = await handler({} as any)
+    expect(r.atualizacoes).toEqual([])
+  })
+})
