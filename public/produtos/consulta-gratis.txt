@@ -1,0 +1,23 @@
+PlacaCompleta: Consulta grátis
+
+O que é
+Consulta de carro ou moto pela placa no site placacompleta.com.br, sem cadastro e sem pagamento. O resultado aparece na tela na hora e serve como primeira checagem de um veículo à venda, para conferir se a placa bate com o anúncio.
+
+O que mostra
+- Marca, modelo, ano e cor
+- Combustível e origem (nacional ou importado)
+- Parte do chassi, para conferir no veículo
+- Valor na Tabela FIPE
+- Aviso se a nossa base de leilões tem registro para o veículo (só o aviso; os detalhes ficam no relatório completo)
+- Em algumas marcas, aviso de recall em aberto
+
+O que não mostra
+A consulta básica acrescenta a ficha técnica completa. Restrições, gravame, roubo e furto, detalhes de leilão, indício de sinistro, histórico de donos e multas estão no relatório completo.
+
+Preço
+Grátis.
+
+Como usar
+Digite a placa em https://placacompleta.com.br
+
+Atualizado em 03/12/2026.
