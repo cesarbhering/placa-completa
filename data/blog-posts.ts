@@ -5,6 +5,7 @@ import { postEleicao2026Usado } from './blog-post-eleicao-2026'
 import { postBlackFridayUsado } from './blog-post-black-friday'
 import { postFipeNovembro2026 } from './blog-post-fipe-novembro-2026'
 import { postGta6Usado } from './blog-post-gta6'
+import { postIpva2027Eletrico } from './blog-post-ipva-eletricos'
 import { postRecallVwFreio, postRecallVolvoEx30, postRecallExterior } from './blog-posts-recall'
 import { postsRecallAuto } from './blog-posts-recall-auto'
 
@@ -38,6 +39,7 @@ export interface BlogPost {
 
 export const blogPosts: BlogPost[] = [
   // Recalls novos (gerados pelo pc-recall-publicar e revisados no PR), mais recentes primeiro.
+  postIpva2027Eletrico,
   postGta6Usado,
   postBlackFridayUsado,
   postEleicao2026Usado,
