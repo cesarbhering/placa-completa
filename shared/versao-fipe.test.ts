@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { versaoDoNome, filtrarPelaVersaoDoNome, candidatoTemVersaoDoNome } from './versao-fipe'
+import { versaoDoNome, filtrarPelaVersaoDoNome, candidatoTemVersaoDoNome, filtrarPelaVariante } from './versao-fipe'
 
 const COROLLA_2004 = [
   { codigo_fipe: '002061-3', modelo: 'Corolla XEi 1.8/1.8 Flex 16V Aut.' },
@@ -283,5 +283,55 @@ describe('sinonimos e prefixo de versao (TST1A23, 24/out/2026)', async () => {
     expect(candidatoTemVersaoDoNome('Civic LXS 1.8', ['LX'], true)).toBe(false)
     // Sem prefixo (sigla de marca): so exato.
     expect(candidatoTemVersaoDoNome('Compass Limited 2.0', ['LIMIT'], false)).toBe(false)
+  })
+})
+
+describe('filtrarPelaVariante: Sportback da Audi (SB, SPB, Sportback)', () => {
+  // Nomes reais da FIPE (Audi Q5 2025). A FIPE escreve o Sportback de tres
+  // jeitos: "Sportback", "SB" e "SPB.".
+  const Q5_2025 = [
+    { modelo: 'Q5 Prestige 2.0 TFSI Quattro S tronic' },
+    { modelo: 'Q5 S-Line Black 2.0 TFSI Quat. S-Tronic' },
+    { modelo: 'Q5 SB P Black. 2.0 TFSIe S.Tr. Qt (Hib.)' },
+    { modelo: 'Q5 SB Perf. 2.0 TFSIe S.Tr. Qt (Hib.)' },
+    { modelo: 'Q5 Advanced 2.0 TFSI Quattro S-tronic' },
+    { modelo: 'Q5 Sportback Advanced 2.0 TFSI Quattro S-tronic' },
+    { modelo: 'Q5 Sportback S-Line 2.0 TFSI Quattro S-tronic' },
+    { modelo: 'Q5 SPB. S-Line Black 2.0 TFSI Qua.S-Tron' },
+  ]
+  const nomes = (l: { modelo: string }[]) => l.map((c) => c.modelo)
+
+  it('"Q5 SB" no cadastro fica so com os Sportback, nas tres grafias da FIPE', () => {
+    expect(nomes(filtrarPelaVariante(Q5_2025, 'I/AUDI Q5 SB 2.0 TFSI'))).toEqual([
+      'Q5 SB P Black. 2.0 TFSIe S.Tr. Qt (Hib.)',
+      'Q5 SB Perf. 2.0 TFSIe S.Tr. Qt (Hib.)',
+      'Q5 Sportback Advanced 2.0 TFSI Quattro S-tronic',
+      'Q5 Sportback S-Line 2.0 TFSI Quattro S-tronic',
+      'Q5 SPB. S-Line Black 2.0 TFSI Qua.S-Tron',
+    ])
+  })
+
+  it('Q5 sem SB no cadastro nao vira Sportback', () => {
+    expect(nomes(filtrarPelaVariante(Q5_2025, 'I/AUDI Q5 2.0 TFSI'))).toEqual([
+      'Q5 Prestige 2.0 TFSI Quattro S tronic',
+      'Q5 S-Line Black 2.0 TFSI Quat. S-Tronic',
+      'Q5 Advanced 2.0 TFSI Quattro S-tronic',
+    ])
+  })
+
+  it('"SPB" e "SPORTBACK" no cadastro tambem sao Sportback', () => {
+    const a1 = [{ modelo: 'A1 1.4 TFSI 122cv 3p S-tronic' }, { modelo: 'A1 Sportback 1.4 TFSI 5p S-tronic' }]
+    expect(nomes(filtrarPelaVariante(a1, 'I/AUDI A1 SPB 1.4TFSI'))).toEqual(['A1 Sportback 1.4 TFSI 5p S-tronic'])
+    expect(nomes(filtrarPelaVariante(a1, 'I/AUDI A1 SPORTBACK 1.4'))).toEqual(['A1 Sportback 1.4 TFSI 5p S-tronic'])
+  })
+
+  it('SPORT no cadastro nao e Sportback', () => {
+    const a3 = [{ modelo: 'A3 Sport 1.8 Turbo 5p' }, { modelo: 'A3 Sportback 2.0 16V TFSI S-tronic' }]
+    expect(nomes(filtrarPelaVariante(a3, 'AUDI/A3 SPORT 1.8'))).toEqual(['A3 Sport 1.8 Turbo 5p'])
+  })
+
+  it('SB no cadastro sem nenhum Sportback na lista: a lista fica como estava', () => {
+    const outros = [{ modelo: 'Q5 Prestige 2.0 TFSI Quattro S tronic' }, { modelo: 'Q5 Advanced 2.0 TFSI Quattro S-tronic' }]
+    expect(nomes(filtrarPelaVariante(outros, 'I/AUDI Q5 SB 2.0 TFSI'))).toEqual(nomes(outros))
   })
 })

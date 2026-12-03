@@ -538,15 +538,23 @@ export function filtrarPeloModeloDoNome<T extends { modelo: string }>(lista: T[]
 // PICASSO" no cadastro nao pode ficar com "C3 Excl. 1.6 Flex Aut" (caso TST1A23,
 // 23/out/2026), e um C3 sem PICASSO nao pode virar Picasso. Sedan, SW, hatch e
 // cabine ja tem filtro proprio. Fail-safe: se zera, volta a lista de antes.
-const VARIANTES = ['PICASSO', 'AIRCROSS']
+//
+// Sportback da Audi (03/12/2026): o cadastro abrevia "SB" (Q5 SB) ou "SPB" (A1
+// SPB, A3 SPB), e a FIPE escreve "Sportback", "SB" ou "SPB.". Um "Q5 SB 2.0
+// TFSI" saiu sem FIPE, com Q5 comuns e Q5 SB plug-in na lista e sem os Q5
+// Sportback a gasolina. SPORT sozinho nao e Sportback.
+const VARIANTES: { cadastro: RegExp; fipe: RegExp }[] = [
+  { cadastro: /\bPICASSO\b/i, fipe: /\bPICASSO\b/i },
+  { cadastro: /\bAIRCROSS\b/i, fipe: /\bAIRCROSS\b/i },
+  { cadastro: /\b(?:SB|SPB|SPORTB[A-Z]*)\b/i, fipe: /\b(?:SB|SPB|SPORTBACK)\b/i },
+]
 
 export function filtrarPelaVariante<T extends { modelo: string }>(lista: T[], descricao: string | null | undefined): T[] {
-  const nome = String(descricao || '').toUpperCase()
+  const nome = String(descricao || '')
   let restantes = lista
   for (const v of VARIANTES) {
-    const re = new RegExp(`\\b${v}\\b`, 'i')
-    const temNoNome = re.test(nome)
-    const filtrados = restantes.filter((c) => re.test(c.modelo) === temNoNome)
+    const temNoNome = v.cadastro.test(nome)
+    const filtrados = restantes.filter((c) => v.fipe.test(c.modelo) === temNoNome)
     if (filtrados.length) restantes = filtrados
   }
   return restantes
