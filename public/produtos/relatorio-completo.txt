@@ -1,10 +1,17 @@
 PlacaCompleta: Relatório completo
 
 O que é
-O relatório mais completo da PlacaCompleta para quem vai comprar um carro ou moto usado: tudo da consulta básica, mais restrições, gravame, roubo e furto, histórico de leilão, indício de sinistro e histórico de donos. Pagamento único, sem assinatura.
+Relatório do histórico de um carro ou moto pela placa, para quem vai comprar um usado. Mostra restrições, gravame, roubo e furto, histórico de leilão, indício de sinistro e histórico de donos, além da ficha técnica, do valor FIPE e do recall. Pagamento único, sem assinatura.
 
 O que inclui
-Tudo da consulta básica, mais:
+- Marca, modelo, ano e cor
+- Combustível e origem (nacional ou importado)
+- Chassi completo e número do motor
+- Renavam completo
+- Situação cadastral (em circulação ou baixado)
+- Ficha técnica: espécie, tipo, categoria, potência, cilindrada, eixos e lotação
+- Município e UF onde o veículo está registrado
+- Origem de fabricação pelo chassi e informações de importação
 - Restrições nacionais e estaduais, inclusive judiciais, administrativas e RENAJUD
 - Gravame e alienação fiduciária (veículo financiado)
 - Roubo e furto
@@ -15,7 +22,9 @@ Tudo da consulta básica, mais:
 - Uso anterior, como táxi, locadora ou frota
 - Indicador de multas (RENAINF) e multas e débitos estaduais, como IPVA e licenciamento, quando o estado disponibiliza
 - Comunicação de venda
-- Origem de fabricação pelo chassi e informações de importação
+- Recall pendente
+- Valor na Tabela FIPE, com histórico de depreciação
+- Seguro estimado e custo do veículo em 5 anos
 
 Preço
 R$ 44,90, pagamento único por Pix ou cartão.

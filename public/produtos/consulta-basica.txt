@@ -4,18 +4,16 @@ O que é
 A ficha técnica completa de um carro ou moto pela placa, com dados do cadastro nacional de veículos, valor FIPE e recall. Pagamento único, sem assinatura.
 
 O que inclui
-Tudo da consulta grátis, mais:
+- Marca, modelo, ano e cor
+- Combustível e origem (nacional ou importado)
 - Chassi completo e número do motor
 - Renavam completo
 - Situação cadastral (em circulação ou baixado)
 - Ficha técnica: espécie, tipo, categoria, potência, cilindrada, eixos e lotação
 - Município e UF onde o veículo está registrado
 - Recall pendente
-- Valor FIPE com histórico de depreciação
+- Valor na Tabela FIPE, com histórico de depreciação
 - Seguro estimado e custo do veículo em 5 anos
-
-O que não inclui
-Restrições, gravame, roubo e furto, leilão, indício de sinistro, histórico de donos e multas. Esses itens estão no relatório completo.
 
 Preço
 R$ 29,90, pagamento único por Pix ou cartão.

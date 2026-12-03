@@ -8,11 +8,8 @@ O que mostra
 - Combustível e origem (nacional ou importado)
 - Parte do chassi, para conferir no veículo
 - Valor na Tabela FIPE
-- Aviso se a nossa base de leilões tem registro para o veículo (só o aviso; os detalhes ficam no relatório completo)
+- Aviso se a nossa base de leilões tem registro para o veículo (só o aviso, sem os detalhes)
 - Em algumas marcas, aviso de recall em aberto
-
-O que não mostra
-A consulta básica acrescenta a ficha técnica completa. Restrições, gravame, roubo e furto, detalhes de leilão, indício de sinistro, histórico de donos e multas estão no relatório completo.
 
 Preço
 Grátis.
