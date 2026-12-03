@@ -842,6 +842,25 @@ export function ligadoPeloMotor(p: { evidencias?: unknown } | null | undefined):
   return !ev.some((e) => e.includes('chassi completo igual') || e.includes('placa completa igual') || e.includes('renavam igual'))
 }
 
+/** Nota do nivel quando o confirmado veio do conjunto, sem placa, chassi ou Renavam completos. */
+export const NOTA_CONJUNTO = 'pelo conjunto dos dados comparados'
+
+/** Explicacao desse confirmado: nunca diz que a placa ou o chassi completos constam. */
+export const EXPLICA_CONJUNTO = 'O registro do leilão não traz a placa nem o chassi completos. Os trechos que ele publica e os demais dados comparados batem com este veículo.'
+
+/**
+ * Confirmado SEM identificador completo igual (chassi, placa ou Renavam
+ * inteiros): a confirmacao veio do conjunto (trechos da placa e do chassi,
+ * marca, modelo e ano). Cesar, 03/12/2026: "se isso tudo bater
+ * nao e possivel, e confirmado". O texto padrao do confirmado ("completos ...
+ * constam") seria falso aqui. A ligacao pelo motor tem nota propria.
+ */
+export function confirmadoPeloConjunto(p: { nivel?: unknown; evidencias?: unknown } | null | undefined): boolean {
+  if (!p || p.nivel !== 'confirmado' || ligadoPeloMotor(p)) return false
+  const ev = Array.isArray(p.evidencias) ? p.evidencias.map((e) => sem(String(e ?? ''))) : []
+  return !ev.some((e) => e.includes('chassi completo igual') || e.includes('placa completa igual') || e.includes('renavam igual'))
+}
+
 /** Leiloeiro do edital de orgao. "Oficial designado" (placeholder antigo da API) vira null. */
 export function leiloeiroValido(v: unknown): string | null {
   const s = String(v ?? '').replace(/\s+/g, ' ').trim()

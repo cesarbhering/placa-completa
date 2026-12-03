@@ -39,7 +39,7 @@ import { abPrecoLigadoPorEnv, precoDoPlano, resolverBracoComPedido, type BracoPr
 import { ROTULO_RESTRICAO, explicaRestricao, filtrarItensRestricao, ehEstoqueRenave, RENAVE_EXPLICACAO, ehRenajud, RENAJUD_EXPLICACAO, PARECER_SO_RENAVE, itemInformativo, itensQueRestringem, itemAnotacao, anotacoesDoCadastro, TITULO_ANOTACOES, fraseParecerAnotacoes } from '~/shared/restricoes'
 import { fotoRefsDaPassagem, urlFotoLote, altFotoLote, fotosPendentes, midiasDaPassagem } from '~/shared/foto-lote'
 import { resumoSoPossivel, parecerComPossivel, cartaoSoPossivel, estadoCartaoLeilao, PARECER_SO_POSSIVEL_TITULO } from '~/shared/leilao-copy'
-import { detalhesLegiveis, explicaGravidade, comAcentos, semValorEmReais, fonteExibicaoLeilao, historicoNaTela, comitenteExibicao, fraseComitente, tipoComitente, paginaPublicaLeilao, AVISO_PAGINA_PUBLICA, passagemCertezaPorIdentificador, ligadoPeloMotor, leiloeiroValido, textoCasaLeilao } from '~/shared/leilao-exibicao'
+import { detalhesLegiveis, explicaGravidade, comAcentos, semValorEmReais, fonteExibicaoLeilao, historicoNaTela, comitenteExibicao, fraseComitente, tipoComitente, paginaPublicaLeilao, AVISO_PAGINA_PUBLICA, passagemCertezaPorIdentificador, ligadoPeloMotor, confirmadoPeloConjunto, EXPLICA_CONJUNTO, leiloeiroValido, textoCasaLeilao } from '~/shared/leilao-exibicao'
 import { ehNotificacao, notificacaoCoberta, eventoNotificadoCoberto, tituloNotificacao, camposNotificacao, contarPassagens, linhaNotificacao, GRAVIDADE_NOTIFICADO, EXPLICA_NOTIFICACAO } from '~/shared/leilao-notificacao'
 import { montarChecklist } from '~/shared/checklist-compra'
 import { FONTE_PARCEIRA, rotuloIndicadorLeilao, linhasBasesSemRegistro, PASSAGEM_PARCEIRA } from '~/shared/fonte-parceira'
@@ -934,7 +934,8 @@ const passagensLeilao = computed(() => {
     // "Notificado em 01/04/2026 (edital 12/2026)".
     linhaNotificacao: ehNotificacao(p) ? null : linhaNotificacao(p),
     rotuloNivel: ROTULO_NIVEL[p.nivel] || humanizar(p.nivel),
-    explicaNivel: EXPLICA_NIVEL[p.nivel] || '',
+    // Confirmed by the match set (no full plate/chassis): its own text (03/12/2026).
+    explicaNivel: confirmadoPeloConjunto(p) ? EXPLICA_CONJUNTO : (EXPLICA_NIVEL[p.nivel] || ''),
     // Nome PUBLICO da fonte (shared/leilao-exibicao.ts). Decisao do Cesar,
     // 06/out: casa privada mostra o NOME da casa ("Copart", "Superbid"), nao
     // mais o generico "Leiloeira particular". Vale pros snapshots antigos, que
@@ -989,6 +990,7 @@ const passagensLeilao = computed(() => {
     certeza: passagemCertezaPorIdentificador(p),
     // Ligada pelo numero do motor (sem chassi/placa/Renavam completos): nota propria no nivel.
     ligadoPorMotor: ligadoPeloMotor(p),
+    confirmadoConjunto: confirmadoPeloConjunto(p),
     // Fotos do lote, servidas do nosso armazenamento (nunca link direto da
     // leiloeira). Sao o unico caminho honesto de mostrar um "possivel": quem
     // decide se e o veiculo dele e a pessoa, olhando.

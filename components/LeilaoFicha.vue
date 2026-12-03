@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NOTA_NIVEL, NOTA_MOTOR, gravidadeInformada, cabeEmPilula } from '~/shared/leilao-exibicao'
+import { NOTA_NIVEL, NOTA_MOTOR, NOTA_CONJUNTO, gravidadeInformada, cabeEmPilula } from '~/shared/leilao-exibicao'
 import { FONTE_PARCEIRA, PASSAGEM_PARCEIRA } from '~/shared/fonte-parceira'
 
 // Card de passagem por leilao, "ficha em linhas rotuladas" (opcao 2 escolhida
@@ -13,7 +13,7 @@ const p = computed(() => props.p)
 // pilula longa quebrava feio).
 const forma = (t: unknown) => (cabeEmPilula(t) ? '' : 'lf-chip--texto')
 // Ligada pelo numero do motor: a nota diz isso, nao "placa ou chassi iguais".
-const notaNivel = computed(() => (p.value.ligadoPorMotor ? NOTA_MOTOR : NOTA_NIVEL[p.value.nivel]))
+const notaNivel = computed(() => (p.value.ligadoPorMotor ? NOTA_MOTOR : p.value.confirmadoConjunto ? NOTA_CONJUNTO : NOTA_NIVEL[p.value.nivel]))
 const mostraGravidade = computed(() => gravidadeInformada(p.value.gravidade))
 const linhasFatos = computed(() => {
   const l: { k: string; v: string }[] = []
