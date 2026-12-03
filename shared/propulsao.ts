@@ -11,6 +11,17 @@ export function ehHibrido(...textos: unknown[]): boolean {
   return textos.some((t) => RE_HIBRIDO.test(String(t ?? '')))
 }
 
+// Hibrido plug-in pelo nome: "TFSIe" (Audi, TFSI e), "PHEV" e "Plug-in" como
+// palavra solta. O plug-in sai no cadastro como gasolina e eletrico (codigo 18
+// em diante), nunca so gasolina. "(Hib.)" sozinho nao diz plug-in: a FIPE
+// marca assim tambem hibrido leve.
+const RE_PLUGIN = /\bTFSI\s?e\b|\bPHEV\b|\bPLUG-?IN\b/i
+
+/** Texto (nome, combustivel ou modelo FIPE) diz hibrido plug-in? */
+export function ehPlugin(...textos: unknown[]): boolean {
+  return textos.some((t) => RE_PLUGIN.test(String(t ?? '')))
+}
+
 /** 100% eletrico (BEV): diz eletrico e NAO diz hibrido em nenhum dos textos. */
 export function ehEletricoPuro(...textos: unknown[]): boolean {
   if (ehHibrido(...textos)) return false

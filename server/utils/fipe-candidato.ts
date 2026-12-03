@@ -20,7 +20,7 @@ import { cambioPeloChassi } from '../../shared/cambio-chassi'
 import { filtrarPelaVersaoDoNome, filtrarPeloModeloDoNome, filtrarPelaVariante, filtrarPeloNomeDoVeiculo, versaoDoNome, siglasParaPrompt, fatosMercedes, LEGENDA_MERCEDES, fatosPicapeGM, LEGENDA_PICAPE_GM, LEGENDA_RENAULT, faltaVersaoDoNome } from '../../shared/versao-fipe'
 import { fatosToyota, LEGENDA_TOYOTA } from '../../shared/toyota-nome'
 import { LEGENDA_GWM } from '../../shared/gwm-nome'
-import { ehEletricoPuro } from '../../shared/propulsao'
+import { ehEletricoPuro, ehHibrido, ehPlugin } from '../../shared/propulsao'
 
 export { codigoDaTabela, type TabelaFipe }
 
@@ -598,6 +598,16 @@ function baseDoCodigo(codigo: unknown): 'flex' | 'gasolina' | null {
   return null
 }
 
+/**
+ * Cadastro so a combustao: alcool (1), gasolina (2), diesel (3), alcool e
+ * gasolina (16) e com GNV (17). Hibrido sai com codigo proprio (18 em diante:
+ * gasolina e eletrico), entao estes nunca sao plug-in.
+ */
+function soCombustao(codigo: unknown): boolean {
+  const n = parseInt(String(codigo ?? '').trim(), 10)
+  return n === 1 || n === 2 || n === 3 || n === 16 || n === 17
+}
+
 export function candidatoEFlex(c: Pick<FipeCandidato, 'modelo' | 'combustivel'>): boolean {
   return /\bflex|flexpower|totalflex|t\.\s?flex|\bFF\b/i.test(String(c.modelo || '')) || /flex|[aá]lcool/i.test(String(c.combustivel || ''))
 }
@@ -668,6 +678,8 @@ interface Fatos {
   combustivel: 'diesel' | 'eletrico' | null
   /** Flex ou so gasolina no registro: separa versoes flex das so gasolina. */
   base: 'flex' | 'gasolina' | null
+  /** Cadastro so a combustao (nem o nome nem o combustivel dizem eletrico): tira o plug-in. */
+  semParteEletrica: boolean
   /** Duas rodas: o funil de carro nao vale, e cilindrada nao vira litragem. */
   moto: boolean
   /** Nome e cilindrada do modelo, pra casar moto por texto ("PCX", "150"). */
@@ -811,6 +823,8 @@ function extrairFatos(senatran: FipeMelhorCandidatoInput['senatran'], wdapi: any
       ?? (fatosMercedes(senatran?.descricaoMarcaModelo)?.diesel || fatosPicapeGM(senatran?.descricaoMarcaModelo)?.diesel
         || fatosToyota(senatran?.descricaoMarcaModelo)?.combustivel === 'diesel' ? 'diesel' : null),
     base: baseDoCodigo(senatran?.codigoCombustivel) ?? (fatosMercedes(senatran?.descricaoMarcaModelo)?.flex ? 'flex' : null),
+    semParteEletrica: soCombustao(senatran?.codigoCombustivel)
+      && !ehPlugin(senatran?.descricaoMarcaModelo) && !ehHibrido(senatran?.descricaoMarcaModelo),
     moto: tabela === 'motos',
     tokensModelo: tokensDoModelo(senatran?.descricaoMarcaModelo || wdapi?.MODELO),
     cabine: cabineDaDescricao(senatran?.descricaoMarcaModelo) ?? fatosPicapeGM(senatran?.descricaoMarcaModelo)?.cabine
@@ -927,6 +941,15 @@ function aplicarFunil(universo: FipeCandidato[], fatos: Fatos, opts: { semSigla?
       ? candidatoEFlex(c)
       : !candidatoEFlex(c) && !candidatoEDiesel(c) && !candidatoEEletrico(c)))
     if (porBase.length) restantes = porBase
+  }
+
+  // Cadastro so a combustao nao e hibrido plug-in: sai a versao TFSIe, PHEV ou
+  // Plug-in. Caso do Q5 SB a gasolina (03/12/2026), que ficava com os Q5 SB
+  // TFSIe na lista. Hibrido sem plug-in no nome fica (a FIPE marca "(Hib.)"
+  // tambem hibrido leve, que o cadastro traz como gasolina). Fail-safe.
+  if (fatos.semParteEletrica) {
+    const semPlugin = restantes.filter((c) => !ehPlugin(c.modelo))
+    if (semPlugin.length) restantes = semPlugin
   }
 
   if (fatos.carroceria) {

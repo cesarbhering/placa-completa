@@ -1811,3 +1811,73 @@ describe('sem atalho da wdapi (Cesar 05/nov/2026)', () => {
     expect(desempatePorPalavras([c('ONIX LT'), c('ONIX LTZ')], 'CHEV/ONIX 1.4 LTZ')?.modelo).toBe('ONIX LTZ')
   })
 })
+
+describe('Audi Q5 SB a gasolina (03/12/2026): Sportback pelo nome e plug-in fora', () => {
+  // Caso real: cadastro "I/AUDI Q5 SB 2.0 TFSI", 2025, gasolina (02), 272 cv.
+  // O relatorio saiu sem FIPE e com 5 versoes, nenhuma certa: tres Q5 comuns
+  // e os dois Q5 SB plug-in (TFSIe). Os Sportback a gasolina nem apareceram.
+  const fonte = (codigo: string, modelo: string, valor: string, combustivel: string) => ({ score: 53, ano_modelo: 2025, codigo_fipe: codigo, combustivel, texto_marca: 'AUDI', texto_valor: valor, texto_modelo: modelo, mes_referencia: 'Dezembro de 2026' })
+  const FONTE = [
+    fonte('008238-4', 'Q5 PRESTIGE 2.0 TFSI QUATTRO S TRONIC', 'R$ 345.521,00', 'GASOLINA'),
+    fonte('008270-8', 'Q5 S-LINE BLACK 2.0 TFSI QUAT. S-TRONIC', 'R$ 322.021,00', 'GASOLINA'),
+    fonte('008287-2', 'Q5 SB P BLACK. 2.0 TFSIE S.TR. QT (HIB.)', 'R$ 355.605,00', 'HÍBRIDO'),
+    fonte('008286-4', 'Q5 SB PERF. 2.0 TFSIE S.TR. QT (HIB.)', 'R$ 332.354,00', 'HÍBRIDO'),
+    fonte('008317-8', 'Q5 ADVANCED 2.0 TFSI QUATTRO S-TRONIC', 'R$ 357.238,00', 'GASOLINA'),
+    fonte('008319-4', 'Q5 S-LINE 2.0 TFSI QUATTRO S-TRONIC 272CV', 'R$ 409.163,00', 'GASOLINA'),
+    fonte('008318-6', 'Q5 SPORTBACK ADVANCED 2.0 TFSI QUATTRO S-TRONIC', 'R$ 366.111,00', 'GASOLINA'),
+    fonte('008322-4', 'SQ5 3.0 TFSI QUATTRO S-TRONIC', 'R$ 533.576,00', 'GASOLINA'),
+    fonte('008271-6', 'Q5 SPORTBACK S-LINE 2.0 TFSI QUATTRO S-TRONIC', 'R$ 411.566,00', 'GASOLINA'),
+    fonte('008248-1', 'Q5 S-LINE 2.0 TFSI QUATTRO S-TRONIC 252CV/265CV', 'R$ 349.562,00', 'GASOLINA'),
+  ]
+  const api = (codigo: string, modelo: string, valor: number, combustivel: string) => ({ codigo_fipe: codigo, modelo, valor, combustivel, mes_referencia: 'dezembro de 2026' })
+  // GET /modelos?marca=AUDI&ano=2025 (so a familia Q5/SQ5)
+  const API_2025 = [
+    api('008317-8', 'Q5 Advanced 2.0 TFSI Quattro S-tronic', 357238, 'Gasolina'),
+    api('008285-6', 'Q5 Perf. Black 2.0 TFSIe S.Tr. Qt (Hib.)', 353953, 'Híbrido'),
+    api('008288-0', 'Q5 Performance 2.0 TFSIe S.Tr. Qt (Hib.)', 352021, 'Híbrido'),
+    api('008238-4', 'Q5 Prestige 2.0 TFSI Quattro S tronic', 345521, 'Gasolina'),
+    api('008248-1', 'Q5 S-Line 2.0 TFSI Quattro S-tronic 252cv/265cv', 349562, 'Gasolina'),
+    api('008319-4', 'Q5 S-Line 2.0 TFSI Quattro S-tronic 272cv', 409163, 'Gasolina'),
+    api('008270-8', 'Q5 S-Line Black 2.0 TFSI Quat. S-Tronic', 322021, 'Gasolina'),
+    api('008287-2', 'Q5 SB P Black. 2.0 TFSIe S.Tr. Qt (Hib.)', 355605, 'Híbrido'),
+    api('008286-4', 'Q5 SB Perf. 2.0 TFSIe S.Tr. Qt (Hib.)', 332354, 'Híbrido'),
+    api('008318-6', 'Q5 Sportback Advanced 2.0 TFSI Quattro S-tronic', 366111, 'Gasolina'),
+    api('008271-6', 'Q5 Sportback S-Line 2.0 TFSI Quattro S-tronic', 411566, 'Gasolina'),
+    api('008322-4', 'SQ5 3.0 TFSI Quattro S-tronic', 533576, 'Gasolina'),
+    api('008323-2', 'SQ5 Sportback 3.0 TFSI Quattro S-tronic', 550500, 'Gasolina'),
+  ]
+  const rodar = (descricao: string, codigoCombustivel: string) => {
+    global.fetch = vi.fn(async (url: string) => {
+      if (String(url).includes('/modelos')) return { ok: true, json: async () => ({ data: API_2025 }) } as any
+      throw new Error(`unexpected fetch: ${url}`)
+    }) as any
+    return escolherMelhorFipe({
+      senatran: { cilindrada: 1984, potencia: 272, descricaoMarcaModelo: descricao, anoModelo: 2025, codigoCombustivel, descricaoTipoVeiculo: 'UTILITARIO', descricaoEspecie: 'MISTO' } as any,
+      wdapi: { marca: 'AUDI', MARCA: 'AUDI', MODELO: descricao.replace(/^I\/AUDI /, ''), VERSAO: null, anoModelo: '2025', fipe: { dados: FONTE } },
+      fipeApiUrl: 'https://fipe-api.placacompleta.com.br/api/v1',
+      fipeApiToken: 'token-teste',
+    })
+  }
+  const codigos = (r: any) => r.candidatos.map((c: any) => c.codigo_fipe).sort()
+
+  it('gasolina: sobram so os dois Q5 Sportback a gasolina', async () => {
+    const r = await rodar('I/AUDI Q5 SB 2.0 TFSI', '02')
+    expect(r.escolhido).toBeNull()
+    expect(r.decididoPor).toBe('ambiguo')
+    expect(codigos(r)).toEqual(['008271-6', '008318-6'])
+  })
+
+  it('gasolina e eletrico no cadastro (plug-in): os SB TFSIe ficam na lista', async () => {
+    const r = await rodar('I/AUDI Q5 SB 2.0 TFSI', '18')
+    expect(codigos(r)).toEqual(expect.arrayContaining(['008286-4', '008287-2']))
+    expect(codigos(r).every((c: string) => ['008271-6', '008286-4', '008287-2', '008318-6'].includes(c))).toBe(true)
+  })
+
+  it('Q5 sem SB no cadastro nao fica com Sportback nem com plug-in', async () => {
+    const r = await rodar('I/AUDI Q5 2.0 TFSI', '02')
+    const nomes: string[] = r.candidatos.map((c: any) => c.modelo)
+    expect(nomes.length).toBeGreaterThan(0)
+    expect(nomes.some((m) => /SPORTBACK|\bSB\b|\bSPB\b/i.test(m))).toBe(false)
+    expect(nomes.some((m) => /TFSIe/i.test(m))).toBe(false)
+  })
+})
