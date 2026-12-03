@@ -36,9 +36,13 @@ describe('getValorCusto: judge without a verdict', () => {
     expect(vc.fipeCandidato.decididoPor).toBe('ambiguo')
     expect(vc.fipeCandidato.confianca).toBe('baixa')
     expect(vc.fipeCandidato.candidatos.map((c: any) => c.codigo_fipe).sort()).toEqual(['002090-7', '002092-3'])
-    // No silent pick of the source's best score.
-    expect(vc.fipeCodigo ?? null).not.toBe('002090-7')
-    expect(fipeEIncerta(vc)).toBe(true)
+    // No silent pick of the source's best score. SR x SRV is a trim-only
+    // doubt (same family), so since 03/12/2026 the imported name ("I/TOYOTA
+    // HILUX") also gets the flagged estimate with its range, never a bare value.
+    expect(vc.fipeEstimada).toBe(true)
+    expect(vc.fipeFaixa).toEqual({ min: 90000, max: 90000 })
+    // A flagged estimate is not shown as an open doubt (shared/fipe-incerta.ts).
+    expect(fipeEIncerta(vc)).toBe(false)
     // The judge failure alert still goes out.
     expect(alerta).toHaveBeenCalled()
     const v = validarEscolha({ valorCusto: vc }, '002092-3')

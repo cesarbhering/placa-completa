@@ -75,12 +75,24 @@ describe('getValorCusto com fipe.dados vazio', () => {
     expect(vc?.fipeNaoLocalizado).toBe(true)
     expect(vc?.custo5anos).toBeNull()
   })
-  it('ambiguo: sem valor, com a lista de candidatos (regra que ja existe)', async () => {
-    escolher.mockResolvedValue({ escolhido: HURACAN, decididoPor: 'ambiguo', confianca: 'baixa', candidatos: [HURACAN, { ...HURACAN, codigo_fipe: '078010-3' }] })
-    const vc = await getValorCusto('FUG0A96', 'SP', 'SAO PAULO', opts)
+  it('ambiguo entre familias diferentes: sem valor, com a lista de candidatos (regra que ja existe)', async () => {
+    // Valores a mais de 25% um do outro: nao e duvida so de acabamento.
+    const outra = { ...HURACAN, codigo_fipe: '078010-3', modelo: 'HURACAN Performante Spyder', valor: 4500000, texto_valor: 'R$ 4.500.000,00' }
+    escolher.mockResolvedValue({ escolhido: HURACAN, decididoPor: 'ambiguo', confianca: 'baixa', candidatos: [HURACAN, outra] })
+    const vc = await getValorCusto('AAA0A00', 'SP', 'SAO PAULO', opts)
     expect(vc?.fipe).toBeNull()
     expect(vc?.fipeCandidato?.decididoPor).toBe('ambiguo')
     expect(vc?.fipeCandidato?.candidatos.length).toBe(2)
+  })
+  it('ambiguo da mesma familia, cadastro importado ("I/..."): valor estimado com faixa (03/12/2026)', async () => {
+    // Antes o modelo do importado saia como a marca ("LAMBORGHINI") e a
+    // estimativa da mesma familia nunca valia para importado.
+    const irma = { ...HURACAN, codigo_fipe: '078010-3', modelo: 'HURACAN Spyder LP 610-4 Avio', valor: 3400000, texto_valor: 'R$ 3.400.000,00' }
+    escolher.mockResolvedValue({ escolhido: null, decididoPor: 'ambiguo', confianca: 'baixa', candidatos: [HURACAN, irma] })
+    const vc: any = await getValorCusto('AAA0A00', 'SP', 'SAO PAULO', opts)
+    expect(vc?.fipe).toBe('R$ 3.230.798,00')
+    expect(vc?.fipeEstimada).toBe(true)
+    expect(vc?.fipeFaixa).toEqual({ min: 3230798, max: 3400000 })
   })
   it('nada bateu: nao localizado', async () => {
     escolher.mockResolvedValue({ escolhido: null, decididoPor: 'fallback', candidatos: [] })

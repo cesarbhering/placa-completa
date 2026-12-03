@@ -1881,3 +1881,83 @@ describe('Audi Q5 SB a gasolina (03/12/2026): Sportback pelo nome e plug-in fora
     expect(nomes.some((m) => /TFSIe/i.test(m))).toBe(false)
   })
 })
+
+import { nomeDoModelo } from './fipe-candidato'
+
+describe('nome do modelo de importado: a marca depois do "I/" nao e o modelo (03/12/2026)', () => {
+  // "I/AUDI Q5 SB 2.0 TFSI" dava o modelo "AUDI": a duvida so de acabamento de
+  // importado nunca virava versao estimada, e moto importada nao era filtrada
+  // pelo nome.
+  const nome = (descricaoMarcaModelo: string) => nomeDoModelo({ descricaoMarcaModelo } as any)
+
+  it('importado: o modelo e a palavra depois da marca', () => {
+    expect(nome('I/AUDI Q5 SB 2.0 TFSI')).toBe('Q5')
+    expect(nome('I/GWM HAVAL H6 HEV2')).toBe('HAVAL')
+    expect(nome('I/M.BENZ GLA200FF')).toBe('GLA200FF')
+    expect(nome('I/BMW R1250GS')).toBe('R1250GS')
+  })
+
+  it('nacional continua igual', () => {
+    expect(nome('TOYOTA/COROLLA XEI18VVT')).toBe('COROLLA')
+    expect(nome('AUDI/A3 LM 150CV')).toBe('A3')
+    expect(nome('RE/ROYAL HUNTER 350')).toBe('HUNTER')
+  })
+
+  it('Q5 Sportback a gasolina: Advanced x S-Line vira versao estimada com faixa', () => {
+    const candidatos = [
+      { codigo_fipe: '008318-6', modelo: 'Q5 Sportback Advanced 2.0 TFSI Quattro S-tronic', valor: 366111 },
+      { codigo_fipe: '008271-6', modelo: 'Q5 Sportback S-Line 2.0 TFSI Quattro S-tronic', valor: 411566 },
+    ]
+    const est = versaoEstimadaFipe(candidatos, nome('I/AUDI Q5 SB 2.0 TFSI'))
+    expect(est?.candidato.codigo_fipe).toBe('008318-6')
+    expect(est?.min).toBe(366111)
+    expect(est?.max).toBe(411566)
+  })
+
+  it('moto importada fica so com o modelo do nome', async () => {
+    const motos = [
+      { codigo_fipe: '827010-2', modelo: 'Z 900 ABS', valor: 59000, combustivel: 'Gasolina', mes_referencia: 'dezembro de 2026' },
+      { codigo_fipe: '827011-0', modelo: 'NINJA 400 ABS', valor: 33000, combustivel: 'Gasolina', mes_referencia: 'dezembro de 2026' },
+      { codigo_fipe: '827012-9', modelo: 'VERSYS 650 ABS', valor: 47000, combustivel: 'Gasolina', mes_referencia: 'dezembro de 2026' },
+    ]
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('/modelos')) return { ok: true, json: async () => ({ data: motos }) } as any
+      throw new Error(`unexpected fetch: ${url}`)
+    }))
+    const r = await escolherMelhorFipe({
+      senatran: { cilindrada: 948, potencia: 125, descricaoMarcaModelo: 'I/KAWASAKI Z900', anoModelo: 2023, codigoCombustivel: '02', descricaoTipoVeiculo: 'MOTOCICLETA', descricaoEspecie: 'PASSAGEIRO' } as any,
+      wdapi: { marca: 'KAWASAKI', MODELO: 'Z900', anoModelo: '2023', fipe: { dados: [] } },
+      fipeApiUrl: 'http://fipe', fipeApiToken: 't',
+    })
+    vi.unstubAllGlobals()
+    expect(r.escolhido?.codigo_fipe ?? r.candidatos.map((c) => c.codigo_fipe).join(',')).toBe('827010-2')
+  })
+})
+
+describe('mesma familia exige a mesma propulsao (hibrido x a combustao)', () => {
+  it('Fusion GTDI com Fusion Hybrid na lista: familias diferentes, sem estimativa', () => {
+    const fusion = [
+      { modelo: 'Fusion Titanium 2.0 GTDI Eco. Fwd Aut.', valor: 70770 },
+      { modelo: 'Fusion Titanium 2.0 145cv Aut. (Híbrido)', valor: 73069 },
+      { modelo: 'Fusion Titanium 2.0 GTDI Eco. Awd Aut.', valor: 75205 },
+    ]
+    expect(mesmaFamiliaFipe(fusion, 'FUSION')).toBe(false)
+    expect(versaoEstimadaFipe(fusion, 'FUSION')).toBeNull()
+  })
+
+  it('hibrido abreviado pela FIPE ("(Hib.)", "(Híb)") tambem conta como hibrido', () => {
+    const q5 = [
+      { modelo: 'Q5 Sportback Advanced 2.0 TFSI Quattro S-tronic', valor: 366111 },
+      { modelo: 'Q5 SB Perf. 2.0 TFSIe S.Tr. Qt (Hib.)', valor: 332354 },
+    ]
+    expect(mesmaFamiliaFipe(q5, 'Q5')).toBe(false)
+  })
+
+  it('todos hibridos: continua mesma familia', () => {
+    const glc = [
+      { modelo: 'GLC-300 4MATIC 2.0 TB Aut. (Híb)', valor: 390700 },
+      { modelo: 'GLC-300 4MATIC AMG Line 2.0 TB Aut. (Híb)', valor: 446313 },
+    ]
+    expect(mesmaFamiliaFipe(glc, 'GLC300')).toBe(true)
+  })
+})
