@@ -29,7 +29,7 @@ describe('auction record linked by engine number', () => {
 
   it('the auction card uses the engine note when flagged', () => {
     const ficha = readFileSync('components/LeilaoFicha.vue', 'utf8')
-    expect(ficha).toContain('p.value.ligadoPorMotor ? NOTA_MOTOR : NOTA_NIVEL[p.value.nivel]')
+    expect(ficha).toContain('p.value.ligadoPorMotor ? NOTA_MOTOR : p.value.confirmadoConjunto ? NOTA_CONJUNTO : NOTA_NIVEL[p.value.nivel]')
     const pagina = readFileSync('pages/premium/[token].vue', 'utf8')
     expect(pagina).toContain('ligadoPorMotor: ligadoPeloMotor(p),')
   })
