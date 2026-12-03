@@ -39,6 +39,7 @@ export default {
     linkedin: 'PlacaCompleta on LinkedIn',
     x: 'PlacaCompleta on X',
     tiktok: 'PlacaCompleta on TikTok',
+    chatgpt: 'PlacaCompleta on ChatGPT',
     instagram: 'PlacaCompleta on Instagram',
     conteudoAria: 'Site content',
     termosAria: 'Terms',

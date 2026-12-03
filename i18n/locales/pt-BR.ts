@@ -41,6 +41,7 @@ export default {
     linkedin: 'PlacaCompleta no LinkedIn',
     x: 'PlacaCompleta no X',
     tiktok: 'TikTok do PlacaCompleta',
+    chatgpt: 'PlacaCompleta no ChatGPT',
     instagram: 'Instagram do PlacaCompleta',
     conteudoAria: 'Conteúdo do site',
     termosAria: 'Termos',
