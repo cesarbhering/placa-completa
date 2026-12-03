@@ -759,11 +759,19 @@ export function desempatePorPalavras(cands: FipeCandidato[], descricao: unknown)
 
 function tokensDoModelo(descricao: unknown): string[] {
   const bruto = String(descricao ?? '').toUpperCase()
-  const semMarca = bruto.includes('/') ? bruto.slice(bruto.indexOf('/') + 1) : bruto
+  // Importado ("I/AUDI Q5 SB", "I/BMW R1250GS"): o "I/" nao e marca, e sem
+  // segunda barra a marca e a primeira palavra. Antes a marca virava o nome do
+  // modelo ("AUDI"): duvida so de acabamento de importado nunca virava versao
+  // estimada, e moto importada nao era filtrada pelo nome (03/12/2026).
+  const importado = /^I\s*\//.test(bruto)
+  const semI = bruto.replace(/^I\s*\//, '')
+  const semMarca = semI.includes('/') ? semI.slice(semI.indexOf('/') + 1)
+    : importado ? semI.split(/\s+/).slice(1).join(' ')
+      : semI
   const partes = semMarca.split(/[^A-Z0-9.]+/).filter(Boolean)
   // Marca abreviada que repete parte do nome no modelo ("RE/ROYAL HUNTER 350"):
   // a palavra da marca nao e o nome do modelo.
-  const marcaCheia = bruto.includes('/') ? ALIAS_MARCA_MOTO[bruto.slice(0, bruto.indexOf('/')).trim()] : undefined
+  const marcaCheia = semI.includes('/') ? ALIAS_MARCA_MOTO[semI.slice(0, semI.indexOf('/')).trim()] : undefined
   if (marcaCheia) {
     const palavras = new Set(marcaCheia.split(/\s+/))
     while (partes.length > 1 && palavras.has(partes[0])) partes.shift()
@@ -863,6 +871,10 @@ export function filtrarAdventure<T extends { modelo: string }>(candidatos: T[], 
 // ---------------------------------------------------------------------------
 export const FAMILIA_SPREAD_MAX = 0.25
 
+// Hibrido no nome FIPE, inclusive abreviado: "(Hib.)", "(Híb)", "S-Tro./Hib.".
+function candidatoEHibrido(modelo: string): boolean {
+  return ehHibrido(modelo) || ehPlugin(modelo) || /\bH[IÍ]B\b/i.test(modelo)
+}
 function cambioDoCandidato(modelo: string): 'a' | 'm' | '?' {
   return candidatoEAutomatico(modelo) ? 'a' : candidatoEManual(modelo) ? 'm' : '?'
 }
@@ -876,7 +888,9 @@ export function mesmaFamiliaFipe(candidatos: Pick<FipeCandidato, 'modelo' | 'val
   if (nome.length < 2) return false
   if (!candidatos.every((c) => soAlnum(c.modelo).includes(nome) || nomeCasa(c.modelo, nome))) return false
   const um = <T>(f: (m: string) => T) => new Set(candidatos.map((c) => f(String(c.modelo)))).size === 1
-  if (!um(litragemDoCandidato) || !um(carroceriaDoCandidato) || !um(cambioDoCandidato)) return false
+  // Hibrido e a combustao na mesma lista nao sao a mesma familia: um Fusion
+  // GTDI nao pode ter a estimativa do Fusion Hybrid (03/12/2026).
+  if (!um(litragemDoCandidato) || !um(carroceriaDoCandidato) || !um(cambioDoCandidato) || !um(candidatoEHibrido)) return false
   const valores = candidatos.map((c) => Number(c.valor))
   if (!valores.every((v) => Number.isFinite(v) && v > 0)) return false
   return Math.max(...valores) / Math.min(...valores) - 1 <= FAMILIA_SPREAD_MAX
