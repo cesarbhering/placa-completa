@@ -6,7 +6,7 @@ import { PROVA_SOCIAL } from '~/shared/prova-social'
 import { mensagemDoLimite } from '~/shared/mensagem-limite'
 import { cupomSeguraCompra, decidirValorCartao } from '~/shared/checkout-cupom'
 import { origemDaSessao } from '~/shared/origem-trafego'
-import { enfileirarEventoFunil, enviarFunil , cartaoConverteAgora, trackConversaoPixGerado } from '~/composables/useAnalytics'
+import { enfileirarEventoFunil, enviarFunil , cartaoConverteAgora, trackConversaoPixGerado, marcarPedidoDoAparelho } from '~/composables/useAnalytics'
 import type { CompraPlay } from '~/composables/usePlayBilling'
 import {
   EVENTO_PENDENTE, EVENTO_PRONTO, EVENTO_RESUME, PREFIXO_PROVISORIO, STATUS_PROCESSANDO_PLAY, compraDaPlaca, consultarPedidoPlay, emailValido, criarIntencaoPlay,
@@ -550,6 +550,7 @@ async function seguirCompraPlayPaga(r: { token_entrega: string; valor_centavos?:
   if (purchaseToken) esquecerCompra(purchaseToken)
   const valorPago = Number(r.valor_centavos) || PLANOS.completa.valorCentavos
   pix.value = { token: r.token_entrega, valor: valorPago }
+  marcarPedidoDoAparelho(r.token_entrega)
   step.value = 'pending'
   pendingStatus.value = 'pago'
   trackConversionPaga(r.token_entrega, 'completa', valorPago, undefined, { email: emailNoPedido.value })
@@ -819,6 +820,8 @@ async function pagar() {
         forcar_nova_compra: forcarNovaCompra || undefined,
       },
     })
+    // Este aparelho fez o pedido: so ele manda a compra (Cesar, 02/12/2026).
+    marcarPedidoDoAparelho(pix.value?.token)
     step.value = 'pending'
     // So conta como Pix gerado quando a cobranca existe de verdade (ou quando
     // o caminho gratis dispensa a cobranca).
@@ -1092,6 +1095,9 @@ async function pagarComCartao() {
       if (agora !== pedido) { erroCartao.value = 'Os dados do pedido mudaram. Confira e toque em pagar de novo.'; return }
     }
     if (!r?.clientSecret) { erroCartao.value = 'Não conseguimos iniciar o pagamento. Use o Pix.'; pixAposFalhaCartao.value = true; return }
+    // Este aparelho fez o pedido: no cartao "processing" quem manda a compra e a
+    // pagina do relatorio, e ela so manda no aparelho marcado.
+    marcarPedidoDoAparelho(r.token)
     // The server charges what it computed. If that differs from the price on
     // screen, show the real amount and only pay on the next click; without a
     // numeric amount, do not pay at all.

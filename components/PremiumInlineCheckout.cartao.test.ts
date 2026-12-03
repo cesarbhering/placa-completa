@@ -1,6 +1,7 @@
 import * as Vue from 'vue'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { pedidoDoAparelho } from '~/composables/useAnalytics'
 
 // Card payment of the inline checkout, with the component mounted: the amount
 // check against the screen, the held intent paid on the next click (and
@@ -11,8 +12,9 @@ import { mount, flushPromises } from '@vue/test-utils'
 
 vi.mock('~/composables/useAnalytics', async (importOriginal) => {
   // The real rule of when a card payment converts on the spot (only "succeeded").
-  const { cartaoConverteAgora } = await importOriginal<typeof import('~/composables/useAnalytics')>()
-  return { enfileirarEventoFunil: vi.fn(), enviarFunil: vi.fn(), cartaoConverteAgora, trackConversaoPixGerado: vi.fn() }
+  // And the real mark of an order made on this device (only it sends the purchase).
+  const { cartaoConverteAgora, marcarPedidoDoAparelho, pedidoDoAparelho } = await importOriginal<typeof import('~/composables/useAnalytics')>()
+  return { enfileirarEventoFunil: vi.fn(), enviarFunil: vi.fn(), cartaoConverteAgora, trackConversaoPixGerado: vi.fn(), marcarPedidoDoAparelho, pedidoDoAparelho }
 })
 vi.mock('~/composables/useRecuperacaoPlay', () => ({
   EVENTO_PENDENTE: 'e1', EVENTO_PRONTO: 'e2', EVENTO_RESUME: 'e3', PREFIXO_PROVISORIO: 'prov-', STATUS_PROCESSANDO_PLAY: 'processando_play',
@@ -1085,5 +1087,28 @@ describe('inline checkout: a card field run that failed halfway', () => {
     expect(camposVivosNaTela()).toBe(3)
     expect(erro()).toBe('')
     expect(desabilitado('.pic-cartao-form .pic-btn--primary')).toBe(false)
+  })
+})
+
+describe('inline checkout: the order is marked as made on this device', () => {
+  // Cesar, 02/12/2026: only the buyer's device sends the purchase. The report
+  // page sends it only where the checkout marked the order.
+  it('Pix: marked when the Pix is generated', async () => {
+    respostaPix = () => ({ ...pixOk(), token: 'pixtok-device' })
+    await abrir()
+    await digitarEmail(EMAIL)
+    expect(pedidoDoAparelho('pixtok-device')).toBe(false)
+    await abaPix().trigger('click'); await flushPromises()
+    expect(pixGerados()).toHaveLength(1)
+    expect(pedidoDoAparelho('pixtok-device')).toBe(true)
+  })
+
+  it('card: marked as soon as the payment intent exists ("processing" converts on the report page)', async () => {
+    await prontoComCupom()
+    respostaIntent = () => ({ token: 'tok-device', plano: 'completa', valor: COM_CUPOM, clientSecret: 'sec-device' })
+    expect(pedidoDoAparelho('tok-device')).toBe(false)
+    await pagar()
+    expect(confirmados()).toEqual(['sec-device'])
+    expect(pedidoDoAparelho('tok-device')).toBe(true)
   })
 })

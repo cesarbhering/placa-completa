@@ -282,6 +282,42 @@ export function reivindicarConversao(token: string, prefixo = 'pc_conv_'): boole
 }
 
 // ---------------------------------------------------------------------------
+// Pedido feito neste aparelho (Cesar, 02/12/2026: a compra so sai do aparelho
+// de quem comprou). A pagina do relatorio mandava o purchase de novo em
+// qualquer navegador que abrisse o link nas primeiras 6 h (a equipe conferindo
+// as vendas, o outro aparelho do cliente) e o GA4 contava ~2,5 compras por
+// venda. A marca nasce onde o pedido nasce (checkout) ou onde ele aparece ainda
+// sem pagamento (tela do Pix na pagina do relatorio).
+// ---------------------------------------------------------------------------
+const pedidosDoAparelho = new Set<string>()
+const PREFIXO_PEDIDO = 'pc_pedido_'
+
+export function marcarPedidoDoAparelho(token: string | null | undefined): void {
+  if (!token) return
+  pedidosDoAparelho.add(token)
+  try { globalThis.localStorage?.setItem(PREFIXO_PEDIDO + token, '1') } catch { /* modo privado: fica na memoria */ }
+  try { globalThis.sessionStorage?.setItem(PREFIXO_PEDIDO + token, '1') } catch { /* idem */ }
+}
+
+export function pedidoDoAparelho(token: string | null | undefined): boolean {
+  if (!token) return false
+  if (pedidosDoAparelho.has(token)) return true
+  try { if (globalThis.localStorage?.getItem(PREFIXO_PEDIDO + token)) return true } catch { /* storage indisponivel */ }
+  try { if (globalThis.sessionStorage?.getItem(PREFIXO_PEDIDO + token)) return true } catch { /* idem */ }
+  return false
+}
+
+const STATUS_PAGO = ['pago', 'consultando', 'entregue']
+
+/**
+ * A pagina do relatorio conta a compra? So pedido pago, entrega recente e
+ * pedido feito (ou visto antes do pagamento) neste aparelho.
+ */
+export function compraContaNoRelatorio(status: string | null | undefined, entregaRecente: boolean, doAparelho: boolean): boolean {
+  return STATUS_PAGO.includes(String(status ?? '')) && entregaRecente && doAparelho
+}
+
+// ---------------------------------------------------------------------------
 // Enhanced conversions (Google Ads + Microsoft UET).
 //
 // O e-mail do pedido vai SO como sha256 hex do e-mail normalizado (trim +
@@ -350,6 +386,7 @@ export function trackConversaoPixGerado(token: string | null | undefined): boole
 /** So pra teste: esquece o que ja foi reportado nesta sessao. */
 export function _limparConversoesReportadas() {
   conversoesReportadas.clear()
+  pedidosDoAparelho.clear()
 }
 
 /**

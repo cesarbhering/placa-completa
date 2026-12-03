@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { anteriorATabelaFipe, MENSAGEM_FIPE_ANTERIOR } from '~/shared/fipe-cobertura'
 import { textoUrf } from '~/shared/urf-receita'
-import { trackOrderCreatedOpenAI } from '~/composables/useAnalytics'
+import { trackOrderCreatedOpenAI, marcarPedidoDoAparelho, pedidoDoAparelho, compraContaNoRelatorio } from '~/composables/useAnalytics'
 import { cardRecallAssociado } from '~/shared/recall-associado'
 import { recallDetailsLabel, RECALL_DESCRIPTION_LABEL } from '~/shared/recall-details'
 import { BASE_LEILAO_TEXTO } from '~/shared/base-leilao'
@@ -2213,13 +2213,18 @@ onMounted(() => {
   // (paga no celular, abre o link do e-mail no computador semanas depois), e
   // cada abertura dessas virava um purchase novo pro GA4 e pro Ads. Uma
   // entrega tem minutos de vida, nao dias: fora dessa janela, a abertura e
-  // leitura, nao compra. A transicao ao vivo (poll abaixo) segue reportando
-  // sempre, que e o caminho de quem acabou de pagar.
-  if (['pago', 'consultando', 'entregue'].includes(data.value.status) && entregaRecente()) {
+  // leitura, nao compra. A transicao ao vivo (poll abaixo) segue reportando,
+  // que e o caminho de quem acabou de pagar.
+  // E so no aparelho de quem comprou (Cesar, 02/12/2026): mesmo dentro da
+  // janela, a equipe conferindo as vendas e o outro aparelho do cliente
+  // mandavam a compra de novo (~2,5 por venda no GA4). Quem ve o pedido ainda
+  // sem pagamento (tela do Pix, link do e-mail de recuperacao) e quem vai pagar.
+  if (data.value.status === 'aguardando_pagamento') marcarPedidoDoAparelho(token)
+  if (compraContaNoRelatorio(data.value.status, entregaRecente(), pedidoDoAparelho(token))) {
     // Valor REAL do pedido (cupom incluido): com 0 (cupom 100%) nada dispara.
     trackConversionPaga(token, data.value.plano, data.value.valorCentavos ?? undefined, undefined, { emailSha256: data.value.emailSha256 })
   }
-  if (entregaRecente()) conversaoOpenAI()
+  if (entregaRecente() && pedidoDoAparelho(token)) conversaoOpenAI()
   if (data.value.status !== 'entregue') {
     // Polla o /status, que e leve e e quem detecta pagamento ate sem webhook.
     // A versao anterior chamava refresh() do relatorio INTEIRO a cada 4s: alem
@@ -2234,9 +2239,10 @@ onMounted(() => {
         if (data.value) histUpdate(token, data.value.status)
         if (data.value?.status === 'entregue') marcarAberto(token)
         // conversao do Ads/GA4 (veio do outro lado do merge): dispara quando o
-        // pagamento se confirma; a funcao e idempotente por token
-        if (data.value && ['pago', 'consultando', 'entregue'].includes(data.value.status)) trackConversionPaga(token, data.value.plano, data.value.valorCentavos ?? undefined, undefined, { emailSha256: data.value.emailSha256 })
-        conversaoOpenAI()
+        // pagamento se confirma, so no aparelho de quem comprou; a funcao e
+        // idempotente por token
+        if (data.value && compraContaNoRelatorio(data.value.status, entregaRecente(), pedidoDoAparelho(token))) trackConversionPaga(token, data.value.plano, data.value.valorCentavos ?? undefined, undefined, { emailSha256: data.value.emailSha256 })
+        if (pedidoDoAparelho(token)) conversaoOpenAI()
         if (data.value?.status === 'entregue') clearInterval(poll)
       } catch { /* rede oscilou; proxima volta tenta de novo */ }
     }, 5000)
