@@ -7,6 +7,7 @@ import { ambienteDaConsultaPaga } from './gcc-reserva'
 import { gerarCupomRecompra } from './cupom-recompra'
 import { marcaTemAutoritativo, normalizarMarcaRecall } from '../../shared/marcas-recall'
 import { emVoo } from './tarefas-em-voo'
+import { enviarPushRelatorioPronto } from './push-relatorio'
 import { criarJobsDaEntrega } from './premium-jobs'
 import { completarFotosNaGeracao } from './fotos-na-geracao'
 import { agendarFotosRapido } from './fotos-depois'
@@ -281,6 +282,12 @@ export async function processarPedidoPago(
         endpoint: '/premium/processar',
         errorMessage: `Consulta paga OK mas o status de entrega NAO gravou (pedido=${pedido.id}): ${erroEntrega}. O status.get/report.get promovem quando o snapshot existir.`,
       }))
+    } else {
+      // "Report ready" push to the app buyer, loose and before the e-mail so it
+      // never waits for it. One per order (stamp in the table); a failure never
+      // touches the delivery. When the delivery was not recorded (above), the
+      // promotion that later records it fires the push (entrega-pedido.ts).
+      void emVoo('push-relatorio', () => enviarPushRelatorioPronto(supabase, pedido.id).catch(() => {}))
     }
 
     // Aviso da venda ao Cesar na hora (server/utils/aviso-venda.ts). Sem

@@ -146,3 +146,91 @@ describe('POST /api/premium/google-play/pedido', () => {
     expect(sendErrorEmail).toHaveBeenCalled()
   })
 })
+
+describe('POST /api/premium/google-play/pedido: fcm_token', () => {
+  const TOKEN = 'fcm-ficticio:APA91bFictitious_0123456789'
+  const OUTRO = 'fcm-outro-ficticio:APA91bFictitious_987654'
+
+  beforeEach(() => {
+    sb = supabaseMemoria()
+    body = { purchaseToken: 'tok-abc', fcm_token: TOKEN }
+    status = undefined
+    enviarRelatorioEmail.mockClear()
+  })
+
+  it('grava o token no pedido e a resposta e a mesma de sempre', async () => {
+    comPedido()
+    const r = await post({})
+    expect(pedidos()[0].fcm_token).toBe(TOKEN)
+    expect(r).toEqual({ token_entrega: 'entrega-1', status: 'entregue', placa: 'ABC1D23' })
+    expect(JSON.stringify(r)).not.toContain(TOKEN)
+  })
+
+  it('e-mail e token do aparelho chegam juntos', async () => {
+    comPedido()
+    body.email = 'ana@ex.com'
+    const r = await post({})
+    expect(pedidos()[0]).toMatchObject({ email: 'ana@ex.com', fcm_token: TOKEN })
+    expect(r).toMatchObject({ email_gravado: true })
+  })
+
+  it('o token mais novo troca o antigo enquanto o push nao saiu', async () => {
+    comPedido({ fcm_token: OUTRO })
+    await post({})
+    expect(pedidos()[0].fcm_token).toBe(TOKEN)
+  })
+
+  it('pedido que ja recebeu o push nao troca o token', async () => {
+    comPedido({ fcm_token: OUTRO, push_pronto_em: '2026-11-29T15:00:00.000Z' })
+    await post({})
+    expect(pedidos()[0].fcm_token).toBe(OUTRO)
+  })
+
+  it('compra ainda sem pedido: o token fica na compra e a resposta nao muda', async () => {
+    compras().push({ id: 'c1', purchase_token: 'tok-abc', pedido_id: null, email: null })
+    const r = await post({})
+    expect(compras()[0].fcm_token).toBe(TOKEN)
+    expect(r).toEqual({ pendente: true })
+    expect(status).toBe(202)
+  })
+
+  it.each([
+    ['curto', 'abc'],
+    ['com caractere fora da regra', `${'a'.repeat(25)}/../x`],
+    ['numero', 12345],
+    ['objeto', { token: TOKEN }],
+  ])('token invalido (%s) e ignorado, sem 400 e sem mudar a resposta', async (_nome, invalido) => {
+    comPedido()
+    body.fcm_token = invalido
+    const r = await post({})
+    expect(r).toEqual({ token_entrega: 'entrega-1', status: 'entregue', placa: 'ABC1D23' })
+    expect(pedidos()[0].fcm_token ?? null).toBeNull()
+  })
+
+  it('sem fcm_token nao apaga o que ja existe', async () => {
+    comPedido({ fcm_token: OUTRO })
+    body = { purchaseToken: 'tok-abc' }
+    await post({})
+    expect(pedidos()[0].fcm_token).toBe(OUTRO)
+  })
+
+  it('falha ao gravar o token nao derruba a resposta', async () => {
+    comPedido()
+    const original = sb.from
+    sb.from = ((n: string) => {
+      const b: any = original(n)
+      const update = b.update
+      b.update = (v: any) => { if ('fcm_token' in v) throw new Error('banco caiu'); return update(v) }
+      return b
+    }) as any
+    const r = await post({})
+    expect(r).toEqual({ token_entrega: 'entrega-1', status: 'entregue', placa: 'ABC1D23' })
+  })
+
+  it('o GET nunca devolve o token', async () => {
+    comPedido({ fcm_token: TOKEN })
+    query = { purchaseToken: 'tok-abc' }
+    const r = await get({})
+    expect(JSON.stringify(r)).not.toContain(TOKEN)
+  })
+})

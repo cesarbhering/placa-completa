@@ -759,6 +759,9 @@ export default defineNuxtConfig({
     // pro bundle do browser. Sem ela, o endpoint do app responde 503 e a web
     // (Pix) segue intacta.
     googlePlayServiceAccount: process.env.NUXT_GOOGLE_PLAY_SERVICE_ACCOUNT || "",
+    // Firebase service account of the app (base64 of the JSON), used only by the
+    // "report ready" push (FCM). Private. Empty turns the push off; delivery goes on.
+    firebaseServiceAccount: process.env.NUXT_FIREBASE_SERVICE_ACCOUNT || "",
     // Base parceira de leiloes e sinistros (20/out/2026): server/utils/parceiro-leilao.ts.
     // Desligada por padrao. Private: nunca vai pro bundle do browser.
     // Vazio cai na env de nome legado (parceiro-leilao-env.ts); teto default 40.

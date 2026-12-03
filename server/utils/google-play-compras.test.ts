@@ -156,6 +156,85 @@ describe('concluirCompraPlay', () => {
   })
 })
 
+describe('fcm_token (push de relatorio pronto)', () => {
+  const TOKEN_BODY = 'fcm-body-ficticio:APA91bFictitious_0123456789'
+  const TOKEN_COMPRA = 'fcm-compra-ficticio:APA91bFictitious_987654321'
+  const pendente = () => compraGoogle({ ok: false, estado: 'pendente', motivo: 'pagamento pendente', purchaseState: 2 })
+
+  it('o token do body vai no INSERT do pedido e na compra', async () => {
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_BODY }), deps())
+    expect(pedidos()[0].fcm_token).toBe(TOKEN_BODY)
+    expect(compras()[0].fcm_token).toBe(TOKEN_BODY)
+  })
+
+  it('sem token, o INSERT do pedido nem leva a coluna fcm_token (igual ao fluxo de antes)', async () => {
+    await concluirCompraPlay(entrada(), deps())
+    expect(pedidos()[0]).not.toHaveProperty('fcm_token')
+  })
+
+  it('compra pendente guarda o token e o job leva ao pedido quando ele nasce', async () => {
+    google = pendente()
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_COMPRA }), deps())
+    expect(pedidos()).toHaveLength(0)
+    expect(compras()[0].fcm_token).toBe(TOKEN_COMPRA)
+    google = compraGoogle()
+    const r = await concluirCompraPlay({ purchaseToken: 'tok-1', productId: 'consulta_completa', origem: 'job' }, deps())
+    expect(r.tipo).toBe('entregue')
+    expect(pedidos()[0].fcm_token).toBe(TOKEN_COMPRA)
+  })
+
+  it('o token do body vence o da compra no INSERT', async () => {
+    google = pendente()
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_COMPRA }), deps())
+    google = compraGoogle()
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_BODY }), deps())
+    expect(pedidos()[0].fcm_token).toBe(TOKEN_BODY)
+  })
+
+  it('um reenvio sem token nao apaga o da compra', async () => {
+    google = pendente()
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_COMPRA }), deps())
+    await concluirCompraPlay(entrada(), deps())
+    expect(compras()[0].fcm_token).toBe(TOKEN_COMPRA)
+  })
+
+  it('reenvio com o pedido ja criado grava o token no pedido que ainda nao recebeu o push', async () => {
+    await concluirCompraPlay(entrada(), deps())
+    expect(pedidos()[0].fcm_token ?? null).toBeNull()
+    const r = await concluirCompraPlay(entrada({ fcmToken: TOKEN_BODY }), deps())
+    expect(r).toMatchObject({ tipo: 'entregue', repetido: true })
+    expect(pedidos()[0].fcm_token).toBe(TOKEN_BODY)
+  })
+
+  it('reenvio com o pedido ja carimbado nao troca o token', async () => {
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_COMPRA }), deps())
+    pedidos()[0].push_pronto_em = '2026-11-29T15:00:00.000Z'
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_BODY }), deps())
+    expect(pedidos()[0].fcm_token).toBe(TOKEN_COMPRA)
+  })
+
+  it('reenvio sem token nao apaga o do pedido', async () => {
+    await concluirCompraPlay(entrada({ fcmToken: TOKEN_COMPRA }), deps())
+    await concluirCompraPlay(entrada(), deps())
+    expect(pedidos()[0].fcm_token).toBe(TOKEN_COMPRA)
+  })
+
+  it('falha ao gravar o token no pedido repetido nao derruba a resposta', async () => {
+    await concluirCompraPlay(entrada(), deps())
+    const original = sb.from
+    sb.from = ((n: string) => {
+      const b: any = original(n)
+      if (n === 'pedidos_premium') {
+        const update = b.update
+        b.update = (v: any) => { if ('fcm_token' in v) throw new Error('banco caiu'); return update(v) }
+      }
+      return b
+    }) as any
+    const r = await concluirCompraPlay(entrada({ fcmToken: TOKEN_BODY }), deps())
+    expect(r).toMatchObject({ tipo: 'entregue', repetido: true })
+  })
+})
+
 describe('registrarCompra', () => {
   it('RTDN depois do app nao apaga placa nem e-mail', async () => {
     await registrarCompra(sb, 'tok-1', { placa: 'ABC1D23', email: 'a@b.com' }, 'app', AGORA)

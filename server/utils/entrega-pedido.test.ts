@@ -2,8 +2,10 @@ import { describe, it, expect, vi } from 'vitest'
 import { sanearParaJsonb, gravarEntrega, presoComSnapshot, promoverSeSnapshotPronto, recuperarConsultandoPresos, FOLGA_SNAPSHOT_MS, PRESO_MS } from './entrega-pedido'
 import { rastrearEmVoo, quantasEmVoo, _resetarEmVoo } from './tarefas-em-voo'
 import { enfileirarNfse } from './nfse'
+import { enviarPushRelatorioPronto } from './push-relatorio'
 
 vi.mock('./nfse', () => ({ enfileirarNfse: vi.fn(async () => 'ignorado') }))
+vi.mock('./push-relatorio', () => ({ enviarPushRelatorioPronto: vi.fn(async () => 'enviado') }))
 
 vi.spyOn(console, 'warn').mockImplementation(() => {})
 const T = Date.UTC(2026, 10, 4, 15, 30, 0)
@@ -83,6 +85,41 @@ describe('pedido preso em consultando com snapshot pronto', () => {
     // Segunda vez (outra aba): ja nao esta em consultando, nao promove de novo.
     expect(await promoverSeSnapshotPronto(db, p, T)).toBe(false)
   })
+
+  describe('report ready push', () => {
+    const em = new Date(T - 5 * 60 * 1000).toISOString()
+    const preso = () => ({ id: 'p1', status: 'consultando', relatorio_snapshot: snap, snapshot_em: em })
+    const chamadasDoPush = async () => {
+      await new Promise((ok) => setTimeout(ok, 0))
+      return vi.mocked(enviarPushRelatorioPronto).mock.calls
+    }
+
+    it('fires once with the order id when it promotes, and not on the second pass', async () => {
+      vi.mocked(enviarPushRelatorioPronto).mockClear()
+      const db = banco({ pedidos: [preso()] })
+      await promoverSeSnapshotPronto(db, preso(), T)
+      await promoverSeSnapshotPronto(db, preso(), T)
+      const chamadas = await chamadasDoPush()
+      expect(chamadas).toHaveLength(1)
+      expect(chamadas[0].slice(0, 2)).toEqual([db, 'p1'])
+    })
+
+    it('does not fire when nothing is promoted (snapshot too fresh)', async () => {
+      vi.mocked(enviarPushRelatorioPronto).mockClear()
+      const db = banco({ pedidos: [{ ...preso(), snapshot_em: new Date(T - 1000).toISOString() }] })
+      expect(await promoverSeSnapshotPronto(db, { ...preso(), snapshot_em: new Date(T - 1000).toISOString() }, T)).toBe(false)
+      expect(await chamadasDoPush()).toHaveLength(0)
+    })
+
+    it('a push that rejects does not change the promotion', async () => {
+      vi.mocked(enviarPushRelatorioPronto).mockClear()
+      vi.mocked(enviarPushRelatorioPronto).mockRejectedValueOnce(new Error('fcm fora do ar'))
+      const db = banco({ pedidos: [preso()] })
+      expect(await promoverSeSnapshotPronto(db, preso(), T)).toEqual({ consultaId: null })
+      expect(db.pedidos[0]).toMatchObject({ status: 'entregue' })
+      await chamadasDoPush()
+    })
+  })
 })
 
 describe('boot: presos em consultando', () => {
@@ -108,6 +145,27 @@ describe('boot: presos em consultando', () => {
     // Both promotions to entregue enqueue the NFS-e; the reprocessed one goes through processarPedidoPago.
     await new Promise((ok) => setTimeout(ok, 0))
     expect(vi.mocked(enfileirarNfse).mock.calls.map((c) => c[1]).sort()).toEqual(['a', 'b'])
+  })
+  it('report ready push: one for each promotion to entregue, none for the reprocessed one', async () => {
+    vi.mocked(enviarPushRelatorioPronto).mockClear()
+    const pedidos = [
+      { id: 'a', status: 'consultando', ambiente: 'producao', pago_em: velho, relatorio_snapshot: { consulta: {} }, snapshot_em: velho },
+      { id: 'b', status: 'consultando', ambiente: 'producao', pago_em: velho, relatorio_snapshot: null },
+      { id: 'c', status: 'consultando', ambiente: 'producao', pago_em: velho, relatorio_snapshot: null },
+    ]
+    const db = banco({ pedidos, consents: [{ id: 'g', pedido_id: 'b' }], consultas: [{ id: 'cb', consentimento_id: 'g' }] })
+    await recuperarConsultandoPresos(db, { agora: T, processar: async () => {} })
+    await new Promise((ok) => setTimeout(ok, 0))
+    // 'c' goes back to 'pago' and reaches processarPedidoPago, which is where its push fires.
+    expect(vi.mocked(enviarPushRelatorioPronto).mock.calls.map((c) => c[1]).sort()).toEqual(['a', 'b'])
+  })
+  it('a push that rejects does not change what the boot recovered', async () => {
+    vi.mocked(enviarPushRelatorioPronto).mockRejectedValue(new Error('fcm fora do ar'))
+    const pedidos = [{ id: 'b', status: 'consultando', ambiente: 'producao', pago_em: velho, relatorio_snapshot: null }]
+    const db = banco({ pedidos, consents: [{ id: 'g', pedido_id: 'b' }], consultas: [{ id: 'cb', consentimento_id: 'g' }] })
+    expect(await recuperarConsultandoPresos(db, { agora: T, processar: async () => {} })).toEqual([{ id: 'b', desfecho: 'promovido_consulta' }])
+    await new Promise((ok) => setTimeout(ok, 0))
+    vi.mocked(enviarPushRelatorioPronto).mockResolvedValue('enviado')
   })
   it('nada preso: sem alerta', async () => {
     const alertas: string[] = []
