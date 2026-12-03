@@ -2,6 +2,7 @@
 import { BASE_LEILAO_TEXTO } from '~/shared/base-leilao'
 import { bracoAtual } from '~/shared/ab-preco'
 import { origemDaSessao } from '~/shared/origem-trafego'
+import { marcarPedidoDoAparelho } from '~/composables/useAnalytics'
 // v2.0 Consulta Premium. Nos ambientes protegidos (homolog/staging) a pagina e
 // gated por senha; em prod fica aberta.
 useHead({ title: 'Consulta Premium', meta: [{ name: 'robots', content: 'noindex,nofollow' }] })
@@ -115,6 +116,8 @@ async function pagar() {
         ab_preco: bracoAtual() ?? undefined,
       },
     })
+    // Este aparelho fez o pedido: so ele manda a compra (Cesar, 02/12/2026).
+    marcarPedidoDoAparelho(pix.value?.token)
     step.value = 'pending'
     histAdd({
       token: pix.value!.token,
