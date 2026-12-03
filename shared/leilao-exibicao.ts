@@ -861,6 +861,23 @@ export function confirmadoPeloConjunto(p: { nivel?: unknown; evidencias?: unknow
   return !ev.some((e) => e.includes('chassi completo igual') || e.includes('placa completa igual') || e.includes('renavam igual'))
 }
 
+/**
+ * Texto da data do leilao no card. So le data ISO (aaaa-mm-dd...): o parser
+ * leniente do Date transformava "2023" e "2023 (estimado)" em 01/01/2023, uma
+ * data inventada (03/12/2026). Sem data ISO, outro texto volta como veio; sem
+ * data nenhuma, o ano estimado ("2023 (estimado)") quando a passagem marca
+ * ano_leilao_estimado. Registro da base parceira so com o ano tem titulo proprio.
+ */
+export function textoDataLeilao(p: { data_leilao?: unknown; ano_leilao?: unknown; ano_leilao_estimado?: unknown } | null | undefined): string | null {
+  const d = String(p?.data_leilao ?? '').trim()
+  const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`
+  if (d) return d
+  const ano = String(p?.ano_leilao ?? '').trim()
+  if (p?.ano_leilao_estimado === true && /^\d{4}$/.test(ano)) return `${ano} (estimado)`
+  return null
+}
+
 /** Leiloeiro do edital de orgao. "Oficial designado" (placeholder antigo da API) vira null. */
 export function leiloeiroValido(v: unknown): string | null {
   const s = String(v ?? '').replace(/\s+/g, ' ').trim()

@@ -39,7 +39,7 @@ import { abPrecoLigadoPorEnv, precoDoPlano, resolverBracoComPedido, type BracoPr
 import { ROTULO_RESTRICAO, explicaRestricao, filtrarItensRestricao, ehEstoqueRenave, RENAVE_EXPLICACAO, ehRenajud, RENAJUD_EXPLICACAO, PARECER_SO_RENAVE, itemInformativo, itensQueRestringem, itemAnotacao, anotacoesDoCadastro, TITULO_ANOTACOES, fraseParecerAnotacoes } from '~/shared/restricoes'
 import { fotoRefsDaPassagem, urlFotoLote, altFotoLote, fotosPendentes, midiasDaPassagem } from '~/shared/foto-lote'
 import { resumoSoPossivel, parecerComPossivel, cartaoSoPossivel, estadoCartaoLeilao, PARECER_SO_POSSIVEL_TITULO } from '~/shared/leilao-copy'
-import { detalhesLegiveis, explicaGravidade, comAcentos, semValorEmReais, fonteExibicaoLeilao, historicoNaTela, comitenteExibicao, fraseComitente, tipoComitente, paginaPublicaLeilao, AVISO_PAGINA_PUBLICA, passagemCertezaPorIdentificador, ligadoPeloMotor, confirmadoPeloConjunto, EXPLICA_CONJUNTO, leiloeiroValido, textoCasaLeilao } from '~/shared/leilao-exibicao'
+import { detalhesLegiveis, explicaGravidade, comAcentos, semValorEmReais, fonteExibicaoLeilao, historicoNaTela, comitenteExibicao, fraseComitente, tipoComitente, paginaPublicaLeilao, AVISO_PAGINA_PUBLICA, passagemCertezaPorIdentificador, ligadoPeloMotor, confirmadoPeloConjunto, EXPLICA_CONJUNTO, leiloeiroValido, textoCasaLeilao, textoDataLeilao } from '~/shared/leilao-exibicao'
 import { ehNotificacao, notificacaoCoberta, eventoNotificadoCoberto, tituloNotificacao, camposNotificacao, contarPassagens, linhaNotificacao, GRAVIDADE_NOTIFICADO, EXPLICA_NOTIFICACAO } from '~/shared/leilao-notificacao'
 import { montarChecklist } from '~/shared/checklist-compra'
 import { FONTE_PARCEIRA, rotuloIndicadorLeilao, linhasBasesSemRegistro, PASSAGEM_PARCEIRA } from '~/shared/fonte-parceira'
@@ -946,14 +946,14 @@ const passagensLeilao = computed(() => {
     // O rotulo de tipo so aparece pro orgao oficial, que e a informacao que
     // muda a leitura da passagem.
     tipoFonte: p.fonte_tipo === 'detran' ? 'Edital de órgão oficial' : p.fonte_tipo === FONTE_PARCEIRA ? PASSAGEM_PARCEIRA : '',
-    data: p.data_leilao ? formatarDataLeilao(p.data_leilao) : null,
+    data: textoDataLeilao(p),
     // Partner record with only the year: "Leilão em 2019" or the salvage sale title.
     titulo: tituloPassagemParceira(p),
     // Linha montada como lista pra nunca comecar com separador solto: no teste
     // real do homolog, uma passagem do DETRAN-SP sem data saiu como
     // "· Edital 001/2016 · Lote 02872".
     detalhe: [
-      p.data_leilao ? `Leilão de ${formatarDataLeilao(p.data_leilao)}` : null,
+      textoDataLeilao(p) ? `Leilão de ${textoDataLeilao(p)}` : null,
       p.ref ? `Edital ${p.ref}` : null,
       p.lote ? `Lote ${p.lote}` : null,
       // Com termometro, a situacao crua ("SUCATA") viraria eco do rotulo.
@@ -1036,10 +1036,6 @@ const passagensLeilao = computed(() => {
 
 // ROTULO_DETALHE / detalhesLegiveis: shared/leilao-exibicao.ts (sem R$ no card).
 
-function formatarDataLeilao(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('pt-BR', { timeZone: 'UTC' })
-}
 
 // Confirmado e provavel aparecem sempre. Os "possivel" ficam recolhidos atras
 // de um botao: no teste com dado real, um Gol comum trouxe 4 passagens
@@ -1827,7 +1823,7 @@ function leiloesDaLinhaDoTempo(passagens: any[]) {
         // Partner record with only the year: the timeline places it in that year.
         data: p.data_leilao || (/^\d{4}$/.test(String(p.ano_leilao ?? '')) ? String(p.ano_leilao) : null),
         titulo: fonteExibicaoLeilao(p),
-        detalhe: [p.ref ? `Edital ${p.ref}` : null, p.lote ? `Lote ${p.lote}` : null].filter(Boolean).join(' · '),
+        detalhe: [p.ano_leilao_estimado === true && !p.data_leilao ? 'ano estimado' : null, p.ref ? `Edital ${p.ref}` : null, p.lote ? `Lote ${p.lote}` : null].filter(Boolean).join(' · '),
         notificacao: ehNotificacao(p),
         // Provavel conta como passagem (mesmo nivel "forte" da secao 5).
         confirmado: p.nivel !== 'possivel',
