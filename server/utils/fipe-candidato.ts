@@ -17,7 +17,7 @@ import { marcaExibicao } from '../../shared/marca-exibicao'
 import { codigoDaTabela, type TabelaFipe } from '../../shared/tabela-fipe'
 import { cambioDoNome, cambioPorSufixo, versaoFipeManual, versaoFipeAutomatica, opcoesDeCambio } from '../../shared/cambio-nome'
 import { cambioPeloChassi } from '../../shared/cambio-chassi'
-import { filtrarPelaVersaoDoNome, filtrarPeloModeloDoNome, filtrarPelaVariante, filtrarPeloNomeDoVeiculo, versaoDoNome, siglasParaPrompt, fatosMercedes, LEGENDA_MERCEDES, fatosPicapeGM, LEGENDA_PICAPE_GM, LEGENDA_RENAULT, faltaVersaoDoNome } from '../../shared/versao-fipe'
+import { filtrarPelaVersaoDoNome, filtrarPeloModeloDoNome, filtrarPelaVariante, filtrarPeloNomeDoVeiculo, versaoDoNome, siglasParaPrompt, fatosMercedes, LEGENDA_MERCEDES, fatosPicapeGM, LEGENDA_PICAPE_GM, LEGENDA_RENAULT, faltaVersaoDoNome, modeloQueCasa } from '../../shared/versao-fipe'
 import { fatosToyota, LEGENDA_TOYOTA } from '../../shared/toyota-nome'
 import { LEGENDA_GWM } from '../../shared/gwm-nome'
 import { ehEletricoPuro, ehHibrido, ehPlugin } from '../../shared/propulsao'
@@ -750,11 +750,28 @@ export function desempatePorPalavras(cands: FipeCandidato[], descricao: unknown)
   const tok = (m: string) => new Set(String(m || '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean))
   const sets = cands.map((c) => tok(c.modelo))
   const comuns = new Set([...sets[0]].filter((t) => sets.every((st) => st.has(t))))
-  const passam = cands.filter((_, i) => {
+  const passamCom = (temNoCadastro: (t: string) => boolean) => cands.filter((_, i) => {
     const proprias = [...sets[i]].filter((t) => !comuns.has(t))
-    return proprias.length > 0 && proprias.every((t) => doCadastro.has(t))
+    return proprias.length > 0 && proprias.every(temNoCadastro)
   })
-  return passam.length === 1 ? passam[0] : null
+  const exatos = passamCom((t) => doCadastro.has(t))
+  if (exatos.length === 1) return exatos[0]
+  // Nome do cadastro cortado (04/12/2026: "XRE 300 SAHARA RAL" = Rally): palavra
+  // so de letras, com 3 ou mais, que comeca a palavra propria do candidato.
+  // Palavra exata ganha antes; com 2 letras nada conta (LT nao vira LTZ).
+  if (exatos.length === 0) {
+    const abreviadas = [...doCadastro].filter((c) => /^[A-Z]{3,}$/.test(c))
+    const porPrefixo = passamCom((t) => doCadastro.has(t) || (/^[A-Z]+$/.test(t) && abreviadas.some((c) => t.startsWith(c))))
+    if (porPrefixo.length === 1) {
+      // Outra versao igual a esta com uma palavra a mais ("ESSENCE" x "ESSENCE
+      // Dualogic") pode ser o que o resto do nome abrevia ("DL"): fica para o juiz.
+      const i = cands.indexOf(porPrefixo[0])
+      const proprias = [...sets[i]].filter((t) => !comuns.has(t))
+      const temIrmaMaior = sets.some((st, j) => j !== i && st.size > sets[i].size && proprias.every((t) => st.has(t)))
+      if (!temIrmaMaior) return porPrefixo[0]
+    }
+  }
+  return null
 }
 
 function tokensDoModelo(descricao: unknown): string[] {
@@ -919,7 +936,16 @@ function aplicarFunil(universo: FipeCandidato[], fatos: Fatos, opts: { semSigla?
   // da descricao nao se aplica. Rodar esse funil numa moto so servia pra
   // eliminar o candidato certo, que foi o que aconteceu com a PCX 150.
   if (fatos.moto) {
-    const porModelo = filtrarPorTokensDoModelo(restantes, fatos.tokensModelo)
+    let porModelo = filtrarPorTokensDoModelo(restantes, fatos.tokensModelo)
+    // Modelo renomeado na FIPE ("XRE 300 SAHARA" no cadastro, "SAHARA 300" na
+    // FIPE de 2027): outra palavra do nome que seja o modelo na FIPE, com a
+    // cilindrada do nome para separar (shared/versao-fipe.ts, modeloQueCasa).
+    if (!porModelo.length) {
+      const outro = modeloQueCasa(restantes, fatos.descricao)
+      if (outro && outro !== fatos.tokensModelo[0]) {
+        porModelo = filtrarPorTokensDoModelo(restantes, [outro, ...fatos.tokensModelo.filter((t) => /^\d{2,4}$/.test(t))])
+      }
+    }
     return porModelo.length ? porModelo : restantes
   }
 

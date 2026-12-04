@@ -335,3 +335,37 @@ describe('filtrarPelaVariante: Sportback da Audi (SB, SPB, Sportback)', () => {
     expect(nomes(filtrarPelaVariante(outros, 'I/AUDI Q5 SB 2.0 TFSI'))).toEqual(nomes(outros))
   })
 })
+
+describe('modelo renomeado na FIPE: a palavra do cadastro que e o modelo na FIPE (04/12/2026)', () => {
+  // Cadastro "HONDA/XRE 300 SAHARA RAL" (2027); na FIPE o modelo virou "SAHARA 300".
+  const HONDA_2027 = [
+    { modelo: 'BIZ 125 ES/ 125 ES FLEX' },
+    { modelo: 'CB 1000 HORNET' },
+    { modelo: 'SAHARA 300 ABS FLEX' },
+    { modelo: 'SAHARA 300 ADVENTURE ABS FLEX' },
+    { modelo: 'SAHARA 300 RALLY ABS FLEX' },
+  ]
+  const nomes = (l: { modelo: string }[]) => l.map((c) => c.modelo)
+
+  it('XRE 300 SAHARA: fica com as SAHARA 300, nao com a lista inteira', () => {
+    expect(nomes(filtrarPeloModeloDoNome(HONDA_2027, 'HONDA/XRE 300 SAHARA RAL'))).toEqual([
+      'SAHARA 300 ABS FLEX', 'SAHARA 300 ADVENTURE ABS FLEX', 'SAHARA 300 RALLY ABS FLEX',
+    ])
+  })
+
+  it('a lista exibida no relatorio tambem mostra as SAHARA 300', () => {
+    expect(nomes(versoesParaExibir(HONDA_2027, 'HONDA/XRE 300 SAHARA RAL'))).toContain('SAHARA 300 RALLY ABS FLEX')
+  })
+
+  it('so vale palavra que e a PRIMEIRA do nome FIPE: "FREEDOM" nao vira Toro Freedom', () => {
+    const fiat = [{ modelo: 'Toro Freedom 1.3 T270 Flex Aut.' }, { modelo: 'MOBI LIKE 1.0 Fire Flex 5p.' }]
+    expect(nomes(filtrarPeloModeloDoNome(fiat, 'FIAT/STRADA FREEDOM'))).toEqual(nomes(fiat))
+    expect(versoesParaExibir(fiat, 'FIAT/STRADA FREEDOM')).toEqual([])
+  })
+
+  it('modelo do cadastro achado: nada muda (palavra solta, sigla de uma letra)', () => {
+    expect(nomes(filtrarPeloModeloDoNome(HONDA_2027, 'HONDA/BIZ 125 ES'))).toEqual(['BIZ 125 ES/ 125 ES FLEX'])
+    const tracker = [{ modelo: 'ONIX HATCH LT 1.0 12V Flex 5p Mec.' }]
+    expect(versoesParaExibir(tracker, 'CHEV/TRACKER T A')).toEqual([])
+  })
+})
