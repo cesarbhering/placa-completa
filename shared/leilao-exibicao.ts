@@ -101,6 +101,19 @@ const km = (n: number) => `${Math.round(n).toLocaleString('pt-BR')} km`
  * so quando a leitura e posterior ao leilao. `semDesfecho` tira o desfecho
  * cru quando o card ja mostra o desfecho saneado.
  */
+/**
+ * Km da fonte: ponto ou virgula seguidos de 1 ou 2 digitos no fim e casa
+ * decimal ("290516.00" = 290.516 km, nao 29.051.600; 04/12/2026). Com 3
+ * digitos depois do separador e milhar ("290.516").
+ */
+function kmNumero(v: unknown): number {
+  if (typeof v === 'number') return Math.round(v)
+  const t = String(v ?? '').trim()
+  const dec = t.match(/^(\d+)[.,](\d{1,2})$/)
+  if (dec) return Math.round(Number(`${dec[1]}.${dec[2]}`))
+  return Number(t.replace(/\D/g, ''))
+}
+
 export function detalhesLegiveis(bruto: unknown, op: { kmAtual?: { km: number; data: string | null } | null; dataLeilao?: string | null; semDesfecho?: boolean } = {}): { rotulo: string; valor: string }[] {
   if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return []
   const dados = bruto as Record<string, unknown>
@@ -119,7 +132,7 @@ export function detalhesLegiveis(bruto: unknown, op: { kmAtual?: { km: number; d
       valor = `${reais(n)} (informado pela leiloeira, sem comissão e taxas)`
     } else if (typeof v === 'boolean') valor = v ? 'Sim' : 'Não'
     else if (k === 'km') {
-      const n = Number(String(v).replace(/\D/g, ''))
+      const n = kmNumero(v)
       if (!Number.isFinite(n) || n <= 0) continue
       valor = km(n)
       const atual = op.kmAtual

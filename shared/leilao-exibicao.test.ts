@@ -517,3 +517,22 @@ describe('registros da base parceira no mesmo ano: um card (Cesar, 27/11/2026)',
     expect(r.resumo.n_confirmado).toBe(1)
   })
 })
+
+describe('km com casas decimais da fonte (04/12/2026)', () => {
+  it('"290516.00" e 290.516 km, nao 29.051.600', async () => {
+    const { detalhesLegiveis } = await import('./leilao-exibicao')
+    expect(detalhesLegiveis({ km: '290516.00' })[0].valor.replace(/\s/g, ' ')).toBe('290.516 km')
+    expect(detalhesLegiveis({ km: '45210,5' })[0].valor.replace(/\s/g, ' ')).toBe('45.211 km')
+  })
+  it('ponto de milhar continua milhar', async () => {
+    const { detalhesLegiveis } = await import('./leilao-exibicao')
+    expect(detalhesLegiveis({ km: '290.516' })[0].valor.replace(/\s/g, ' ')).toBe('290.516 km')
+    expect(detalhesLegiveis({ km: '1.290.516' })[0].valor.replace(/\s/g, ' ')).toBe('1.290.516 km')
+    expect(detalhesLegiveis({ km: 6978 })[0].valor.replace(/\s/g, ' ')).toBe('6.978 km')
+  })
+  it('km zero ou vazio e "nao informado": a linha nao aparece', async () => {
+    const { detalhesLegiveis } = await import('./leilao-exibicao')
+    expect(detalhesLegiveis({ km: '0.00' })).toEqual([])
+    expect(detalhesLegiveis({ km: 0 })).toEqual([])
+  })
+})
