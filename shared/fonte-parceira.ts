@@ -102,12 +102,17 @@ export function naoInformado(v: unknown): string | null {
   return s
 }
 
+// Data vazia no sistema da base parceira chega como "0001-01-01T00:00:00" (o
+// minimo do .NET). Ano antes de 1900 nao e data de leilao: vira null, e o
+// relatorio nao mostra 01/01/0001 (03/12/2026).
+const ANO_MINIMO = 1900
+
 function dataIso(v: unknown): string | null {
   const s = String(v ?? '').trim()
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`
+  if (m) return Number(m[1]) < ANO_MINIMO ? null : `${m[1]}-${m[2]}-${m[3]}`
   m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : null
+  return m && Number(m[3]) >= ANO_MINIMO ? `${m[3]}-${m[2]}-${m[1]}` : null
 }
 
 const umDe = (o: any, ks: string[]) => ks.map((k) => o?.[k]).find((v) => v !== undefined)

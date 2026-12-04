@@ -70,3 +70,17 @@ describe('linha do tempo do veiculo', () => {
     expect(t[0].detalhe!.replace(/\s/g, ' ')).toBe('41.700 km no anúncio · anunciado 12% abaixo da FIPE · Sem retoque')
   })
 })
+
+describe('paraIso: data impossivel (ano 0001, data vazia de sistema parceiro)', () => {
+  it('ano antes de 1900 nao entra na linha do tempo', () => {
+    expect(paraIso('0001-01-01')).toBeNull()
+    expect(paraIso('0001-01-01T00:00:00')).toBeNull()
+    expect(paraIso('01/01/0001')).toBeNull()
+    expect(paraIso('0001')).toBeNull()
+  })
+  it('datas reais continuam valendo', () => {
+    expect(paraIso('2019-08-27T00:00:00')).toBe('2019-08-27')
+    expect(paraIso('27/08/2019')).toBe('2019-08-27')
+    expect(paraIso('2019')).toBe('2019')
+  })
+})

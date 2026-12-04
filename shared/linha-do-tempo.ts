@@ -24,14 +24,19 @@ export interface EventoTempo {
 }
 
 /** 'aaaa-mm-dd...', 'dd/mm/aaaa', 'aaaa' -> ISO aaaa-mm-dd (ou aaaa). null se nao der. */
+// Ano antes de 1900 e data vazia de outro sistema ("0001-01-01" do .NET), nao
+// evento do veiculo: fica fora da linha do tempo (03/12/2026).
+const ANO_MINIMO = 1900
+
 export function paraIso(v: unknown): string | null {
   const s = String(v ?? '').trim()
+  const ok = (ano: string) => Number(ano) >= ANO_MINIMO
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`
+  if (m) return ok(m[1]) ? `${m[1]}-${m[2]}-${m[3]}` : null
   m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
-  if (m) return `${m[3]}-${m[2]}-${m[1]}`
+  if (m) return ok(m[3]) ? `${m[3]}-${m[2]}-${m[1]}` : null
   m = s.match(/^(\d{4})$/)
-  return m ? m[1] : null
+  return m && ok(m[1]) ? m[1] : null
 }
 
 function quandoDe(iso: string | null): string {
