@@ -869,7 +869,10 @@ export function confirmadoPeloConjunto(p: { nivel?: unknown; evidencias?: unknow
  * ano_leilao_estimado. Registro da base parceira so com o ano tem titulo proprio.
  */
 export function textoDataLeilao(p: { data_leilao?: unknown; ano_leilao?: unknown; ano_leilao_estimado?: unknown } | null | undefined): string | null {
-  const d = String(p?.data_leilao ?? '').trim()
+  const bruta = String(p?.data_leilao ?? '').trim()
+  // Ano antes de 1900 e data vazia de outro sistema ("0001-01-01"): sem data no card.
+  const anoBruto = (bruta.match(/^(\d{4})-/) || bruta.match(/^\d{2}\/\d{2}\/(\d{4})/) || [])[1]
+  const d = anoBruto && Number(anoBruto) < 1900 ? '' : bruta
   const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/)
   if (m) return `${m[3]}/${m[2]}/${m[1]}`
   if (d) return d

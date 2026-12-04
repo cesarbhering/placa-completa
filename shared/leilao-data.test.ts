@@ -29,3 +29,12 @@ describe('auction date text on the card', () => {
     expect(pagina).toContain("p.ano_leilao_estimado === true && !p.data_leilao ? 'ano estimado' : null")
   })
 })
+
+describe('impossible auction date (year 0001, an empty date from a partner system)', () => {
+  it('no date text on the card instead of 01/01/0001', () => {
+    expect(textoDataLeilao({ data_leilao: '0001-01-01' } as any)).toBeNull()
+  })
+  it('falls back to the estimated year when there is one', () => {
+    expect(textoDataLeilao({ data_leilao: '0001-01-01', ano_leilao: '2019', ano_leilao_estimado: true } as any)).toBe('2019 (estimado)')
+  })
+})

@@ -34,6 +34,11 @@ describe('resposta da base parceira', () => {
     expect(parsearRespostaParceiro('erro')).toBeNull()
     expect(parsearRespostaParceiro(null)).toBeNull()
   })
+  it('data vazia do sistema deles (0001-01-01T00:00:00) vira null, nunca 01/01/0001 (03/12/2026)', () => {
+    const resp = structuredClone(REAL) as any
+    resp.resultados.leilao.leiloes[0].dataLeilao = '0001-01-01T00:00:00'
+    expect(parsearRespostaParceiro(resp)!.leiloes[0].dataLeilao).toBeNull()
+  })
   it('N/C, NC, NAO DIVULGADO e 0 viram null na exibicao', () => {
     for (const v of ['N/C', 'NC', 'NAO DIVULGADO', 'Não divulgado', '0', '', '  ', null]) expect(naoInformado(v)).toBeNull()
     expect(naoInformado('MAPFRE')).toBe('MAPFRE')
