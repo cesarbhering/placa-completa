@@ -1961,3 +1961,60 @@ describe('mesma familia exige a mesma propulsao (hibrido x a combustao)', () => 
     expect(mesmaFamiliaFipe(glc, 'GLC300')).toBe(true)
   })
 })
+
+describe('moto com modelo renomeado na FIPE: "XRE 300 SAHARA RAL" 2027 = SAHARA 300 RALLY (04/12/2026)', () => {
+  // Caso real: o relatorio saiu sem FIPE e com Biz e CB 1000 Hornet na lista.
+  const api = (codigo: string, modelo: string, valor: number) => ({ codigo_fipe: codigo, modelo, valor, combustivel: 'Flex', mes_referencia: 'dezembro de 2026' })
+  const HONDA_2027 = [
+    api('811080-8', 'BIZ 125 ES/ 125 ES FLEX', 15748),
+    api('811106-5', 'BIZ 125 EX/ 125 EX FLEX', 18643),
+    api('811199-5', 'CB 1000 HORNET', 61876),
+    api('811197-9', 'CB 1000 HORNET SP', 68486),
+    api('811178-2', 'SAHARA 300 ABS FLEX', 34795),
+    api('811176-6', 'SAHARA 300 ADVENTURE ABS FLEX', 35459),
+    api('811177-4', 'SAHARA 300 RALLY ABS FLEX', 34823),
+  ]
+  const rodar = (descricao: string) => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (String(url).includes('/modelos')) return { ok: true, json: async () => ({ data: HONDA_2027 }) } as any
+      throw new Error(`unexpected fetch: ${url}`)
+    }))
+    return escolherMelhorFipe({
+      senatran: { cilindrada: 293, potencia: 0, descricaoMarcaModelo: descricao, anoModelo: 2027, codigoCombustivel: '16', descricaoTipoVeiculo: 'MOTOCICLETA', descricaoEspecie: 'PASSAGEIRO' } as any,
+      wdapi: { marca: 'HONDA', MODELO: descricao.replace(/^HONDA\//, ''), anoModelo: '2027', fipe: { dados: [] } },
+      fipeApiUrl: 'http://fipe', fipeApiToken: 't',
+    })
+  }
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('"SAHARA RAL" decide a SAHARA 300 RALLY pela regra (RAL abrevia RALLY)', async () => {
+    const r = await rodar('HONDA/XRE 300 SAHARA RAL')
+    expect(r.escolhido?.codigo_fipe).toBe('811177-4')
+    expect(r.decididoPor).toBe('regra_versao')
+  })
+
+  it('sem a versao no nome: fica a duvida so entre as SAHARA 300 (Adventure fora), nunca Biz ou Hornet', async () => {
+    const r = await rodar('HONDA/XRE 300 SAHARA')
+    expect(r.decididoPor).toBe('ambiguo')
+    expect(r.candidatos.map((c) => c.codigo_fipe).sort()).toEqual(['811177-4', '811178-2'])
+  })
+})
+
+describe('abreviacao do cadastro nao decide quando outra versao e a mesma com uma palavra a mais (04/12/2026)', () => {
+  it('"PUNTO ESSEN. 1.8 DL": Essence e Essence Dualogic ficam para o juiz (DL e Dualogic)', () => {
+    const punto = [
+      { codigo_fipe: '001317-0', modelo: 'Punto ESSENCE 1.8 Flex 16V 5p', valor: 1 },
+      { codigo_fipe: '001318-9', modelo: 'Punto ESSENCE Dualogic 1.8 Flex 16V 5p', valor: 1 },
+      { codigo_fipe: '001315-4', modelo: 'Punto Sporting 1.8 Flex 8V/16V 5p', valor: 1 },
+    ] as any
+    expect(desempatePorPalavras(punto, 'FIAT/PUNTO ESSEN. 1.8 DL')).toBeNull()
+  })
+  it('"COMMANDER LIM T270": Limited pela abreviacao', () => {
+    const c = [
+      { codigo_fipe: '017081-0', modelo: 'Commander Limited T270 1.3 TB Flex Aut.', valor: 1 },
+      { codigo_fipe: '017082-9', modelo: 'Commander Longitude T270 1.3 TB Flex Aut', valor: 1 },
+      { codigo_fipe: '017083-7', modelo: 'Commander Overland T270 1.3 TB Flex Aut.', valor: 1 },
+    ] as any
+    expect(desempatePorPalavras(c, 'JEEP/COMMANDER LIM T270')?.codigo_fipe).toBe('017081-0')
+  })
+})

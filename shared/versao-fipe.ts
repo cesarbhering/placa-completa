@@ -505,6 +505,22 @@ export function candidatoEDoModelo(modelo: string, nome: string | null): boolean
   return palavras.some((w) => w.startsWith(nome) || (w.length >= 3 && nome.startsWith(w)))
 }
 
+/**
+ * Modelo renomeado na FIPE (04/12/2026): o cadastro diz "HONDA/XRE 300 SAHARA
+ * RAL" e a FIPE de 2027 chama a moto de "SAHARA 300". Quando nenhuma versao da
+ * lista e do modelo do nome, vale outra palavra do nome (3+ letras) que seja a
+ * PRIMEIRA palavra do nome FIPE de alguma versao, que e onde a FIPE poe o
+ * modelo. Palavra do meio nao conta: "STRADA FREEDOM" nao vira Toro Freedom.
+ * Sem nenhuma, fica o modelo do nome (e as regras de sempre decidem).
+ */
+export function modeloQueCasa(lista: { modelo: string }[], descricao: string | null | undefined): string | null {
+  const nome = modeloDoNome(descricao)
+  if (!nome || lista.some((c) => candidatoEDoModelo(c.modelo, nome))) return nome
+  const primeiras = new Set(lista.map((c) => String(c.modelo || '').split(/[\s/(]+/).map(norm).filter(Boolean)[0]).filter(Boolean))
+  const outras = palavrasDoNome(String(descricao || '')).map(norm).filter((w) => w !== nome && /^[A-Z]{3,}$/.test(w))
+  return outras.find((w) => primeiras.has(w)) ?? nome
+}
+
 export function cabineDoNome(descricao: string | null | undefined): 'simples' | 'dupla' | null {
   const d = String(descricao ?? '').toUpperCase()
   if (/\bCD\b|CABINE DUPLA/.test(d)) return 'dupla'
@@ -521,7 +537,7 @@ export function candidatoTemCabine(modelo: string, cabine: 'simples' | 'dupla' |
 
 /** Mantem so os do mesmo modelo do nome. Zerou: volta a lista (fail-safe do funil). */
 export function filtrarPeloModeloDoNome<T extends { modelo: string }>(lista: T[], descricao: string | null | undefined): T[] {
-  const nome = modeloDoNome(descricao)
+  const nome = modeloQueCasa(lista, descricao)
   if (!nome) return lista
   const mesmos = lista.filter((c) => candidatoEDoModelo(c.modelo, nome))
   // Nome so de letras com versao de nome exato na lista: a que so casa pelo
@@ -567,7 +583,7 @@ export function filtrarPelaVariante<T extends { modelo: string }>(lista: T[], de
  * motorizacao) voltam a lista de antes quando zeram.
  */
 export function versoesParaExibir<T extends { modelo: string }>(lista: T[], descricao: string | null | undefined): T[] {
-  const nome = modeloDoNome(descricao)
+  const nome = modeloQueCasa(lista, descricao)
   let restantes = nome ? lista.filter((c) => candidatoEDoModelo(c.modelo, nome)) : lista
   if (!restantes.length) return []
   restantes = filtrarPelaVariante(restantes, descricao)
