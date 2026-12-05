@@ -61,7 +61,7 @@ describe('filtrarPelaVersaoDoNome', () => {
   })
 })
 
-import { modeloDoNome, candidatoEDoModelo, filtrarPeloModeloDoNome, versoesParaExibir } from './versao-fipe'
+import { modeloDoNome, candidatoEDoModelo, filtrarPeloModeloDoNome, versoesParaExibir, filtrarPelasPalavrasDoNome, opcoesDePortas } from './versao-fipe'
 
 describe('modelo do nome', () => {
   it('extrai o modelo, pulando NOVO/NOVA', () => {
@@ -367,5 +367,112 @@ describe('modelo renomeado na FIPE: a palavra do cadastro que e o modelo na FIPE
     expect(nomes(filtrarPeloModeloDoNome(HONDA_2027, 'HONDA/BIZ 125 ES'))).toEqual(['BIZ 125 ES/ 125 ES FLEX'])
     const tracker = [{ modelo: 'ONIX HATCH LT 1.0 12V Flex 5p Mec.' }]
     expect(versoesParaExibir(tracker, 'CHEV/TRACKER T A')).toEqual([])
+  })
+})
+
+describe('registration name words narrow the FIPE versions (2026-12-05)', () => {
+  const nomes = (l: { modelo: string }[]) => l.map((c) => c.modelo)
+  // FIPE 1995 for "FIAT/UNO ELECTRONIC": only two versions say Electronic.
+  const UNO_1995 = [
+    { modelo: 'Uno Mille 1.0 Electronic 4p' },
+    { modelo: 'Uno Mille 1.0/ i.e./Electronic/Brio 2p' },
+    { modelo: 'Uno 1.6 mpi 2p e 4p' },
+    { modelo: 'Uno CS/Top/Sport 1.5 i.e. / 1.5 /1.3' },
+    { modelo: 'Uno CS/Top/Sport 1.5 i.e. / 1.5 4p' },
+  ]
+
+  it('keeps only the versions that carry the word of the registration name', () => {
+    expect(nomes(filtrarPelasPalavrasDoNome(UNO_1995, 'FIAT/UNO ELECTRONIC'))).toEqual([
+      'Uno Mille 1.0 Electronic 4p', 'Uno Mille 1.0/ i.e./Electronic/Brio 2p',
+    ])
+  })
+
+  it('the list shown in the report drops the versions of another engine too', () => {
+    expect(nomes(versoesParaExibir(UNO_1995, 'FIAT/UNO ELECTRONIC'))).toEqual([
+      'Uno Mille 1.0 Electronic 4p', 'Uno Mille 1.0/ i.e./Electronic/Brio 2p',
+    ])
+  })
+
+  it('abbreviations count both ways: ECON is ECONOMY, STEP is STEPWAY', () => {
+    const way = [
+      { modelo: 'Uno Mille WAY ECONOMY 1.0 F.Flex 2p' },
+      { modelo: 'Uno Mille Celeb. WAY ECON. 1.0 F.Flex 4p' },
+      { modelo: 'UNO WAY 1.0 Fire Flex 8V 5p' },
+    ]
+    expect(nomes(filtrarPelasPalavrasDoNome(way, 'FIAT/UNO MILLE WAY ECON'))).toEqual([
+      'Uno Mille WAY ECONOMY 1.0 F.Flex 2p', 'Uno Mille Celeb. WAY ECON. 1.0 F.Flex 4p',
+    ])
+    const sandero = [
+      { modelo: 'SANDERO STEPWAY Hi-Power 1.6 8V 5p' },
+      { modelo: 'SANDERO STEP. Easy R H-Power 1.6 8V' },
+      { modelo: 'SANDERO Expression Hi-Power 1.6 8V 5p' },
+    ]
+    expect(nomes(filtrarPelasPalavrasDoNome(sandero, 'RENAULT/SANDERO STEP 16'))).toEqual([
+      'SANDERO STEPWAY Hi-Power 1.6 8V 5p', 'SANDERO STEP. Easy R H-Power 1.6 8V',
+    ])
+  })
+
+  it('the versions with more of the words stay; a tie keeps all of them', () => {
+    const palio = [
+      { modelo: 'Palio 1.0 ECONOMY Fire Flex 8V 2p' },
+      { modelo: 'Palio 1.0 ECONOMY Fire Flex 8V 4p' },
+      { modelo: 'Palio 1.0/ Trofeo 1.0 Fire/ Fire Flex 4p' },
+      { modelo: 'Palio ELX 1.0 Fire/30 Anos F. Flex 8V 4p' },
+    ]
+    expect(nomes(filtrarPelasPalavrasDoNome(palio, 'FIAT/PALIO FIRE ECONOMY'))).toEqual([
+      'Palio 1.0 ECONOMY Fire Flex 8V 2p', 'Palio 1.0 ECONOMY Fire Flex 8V 4p',
+    ])
+  })
+
+  it('generation prefix (NOVO/NOVA), fuel, gearbox and body words never cut', () => {
+    const gol = [{ modelo: 'Gol (novo) 1.0 Mi Total Flex 8V 2p' }, { modelo: 'Gol City (Trend) 1.0 Mi Total Flex 8V 2p' }]
+    expect(nomes(filtrarPelasPalavrasDoNome(gol, 'VW/NOVO GOL 1.0'))).toEqual(nomes(gol))
+    const flex = [{ modelo: 'Gol 1.0 Mi Total Flex 8V 2p' }, { modelo: 'Gol 1.0 Mi 8V 2p' }]
+    expect(nomes(filtrarPelasPalavrasDoNome(flex, 'VW/GOL 1.0 TOTAL FLEX'))).toEqual(nomes(flex))
+    const sedan = [{ modelo: 'Onix Sedan 1.0 Flex 4p' }, { modelo: 'Onix 1.0 Flex 5p' }]
+    expect(nomes(filtrarPelasPalavrasDoNome(sedan, 'CHEV/ONIX SEDAN 10'))).toEqual(nomes(sedan))
+  })
+
+  it('a word no version has, or every version has, changes nothing', () => {
+    expect(nomes(filtrarPelasPalavrasDoNome(UNO_1995, 'FIAT/UNO XYZW'))).toEqual(nomes(UNO_1995))
+    expect(nomes(filtrarPelasPalavrasDoNome(UNO_1995, 'FIAT/UNO'))).toEqual(nomes(UNO_1995))
+    expect(filtrarPelasPalavrasDoNome([], 'FIAT/UNO ELECTRONIC')).toEqual([])
+  })
+})
+
+describe('doubt that is only about doors (2026-12-05)', () => {
+  const v = (modelo: string) => ({ modelo })
+
+  it('two versions of the same engine that differ only in doors: 2 or 4', () => {
+    const op = opcoesDePortas([v('Uno Mille 1.0 Electronic 4p'), v('Uno Mille 1.0/ i.e./Electronic/Brio 2p')])
+    expect(op?.duas.modelo).toBe('Uno Mille 1.0/ i.e./Electronic/Brio 2p')
+    expect(op?.quatro.modelo).toBe('Uno Mille 1.0 Electronic 4p')
+  })
+
+  it('fuel and engine-tech words written differently do not count ("Mi Total Flex" x "T. Flex")', () => {
+    const op = opcoesDePortas([v('Gol City (Trend) 1.0 Mi Total Flex 8V 2p'), v('Gol City (Trend)/Titan 1.0 T. Flex 8V 4p')])
+    expect(op?.duas.modelo).toBe('Gol City (Trend) 1.0 Mi Total Flex 8V 2p')
+    expect(op?.quatro.modelo).toBe('Gol City (Trend)/Titan 1.0 T. Flex 8V 4p')
+  })
+
+  it('FIPE counts the hatch lid (3p and 5p): still 2 and 4 side doors', () => {
+    const op = opcoesDePortas([v('Fox 1.0 Mi Total Flex 8V 5p'), v('Fox 1.0 Mi Total Flex 8V 3p')])
+    expect(op?.duas.modelo).toBe('Fox 1.0 Mi Total Flex 8V 3p')
+    expect(op?.quatro.modelo).toBe('Fox 1.0 Mi Total Flex 8V 5p')
+  })
+
+  it('not a doors doubt: sedan x hatch, wagon, other engine, other gearbox', () => {
+    expect(opcoesDePortas([v('Fiesta Sedan 1.6 8V Flex 4p'), v('Fiesta 1.6 8V Flex 3p')])).toBeNull()
+    expect(opcoesDePortas([v('Palio Weekend 1.6 mpi 16V 4p'), v('Palio 1.6 mpi 16V 2p')])).toBeNull()
+    expect(opcoesDePortas([v('Palio 1.0 Fire Flex 2p'), v('Palio 1.6 mpi Flex 4p')])).toBeNull()
+    expect(opcoesDePortas([v('Clio 1.0 16V 3p Mec.'), v('Clio 1.0 16V 5p Aut.')])).toBeNull()
+  })
+
+  it('not a doors doubt: a version that covers both, same doors, or more than two versions', () => {
+    expect(opcoesDePortas([v('Uno 1.6 mpi 2p e 4p'), v('Uno 1.6 mpi 4p')])).toBeNull()
+    expect(opcoesDePortas([v('Gol 1.0 Mi FUN/ Highway/ Sport 16V  2/4p'), v('Gol 1.0 Mi 16V 2p')])).toBeNull()
+    expect(opcoesDePortas([v('Gol 1.0 Mi 8V 4p'), v('Gol 1.0 Trend 8V 5p')])).toBeNull()
+    expect(opcoesDePortas([v('Gol 1.0 8V 2p'), v('Gol 1.0 8V 4p'), v('Gol 1.0 Trend 8V 4p')])).toBeNull()
+    expect(opcoesDePortas([v('Gol 1.0 8V 2p')])).toBeNull()
   })
 })

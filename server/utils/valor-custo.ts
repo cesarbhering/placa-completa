@@ -45,7 +45,7 @@ export type ValorCusto = {
    */
   fipeNaoLocalizado?: boolean
   /** Versao indicada pelo cliente na tela (camada 3, server/utils/fipe-escolha.ts). */
-  fipeEscolhaCliente?: { codigo_fipe: string; modelo: string; cambio: 'manual' | 'automatico' | null; em: string; trocas: number } | null
+  fipeEscolhaCliente?: { codigo_fipe: string; modelo: string; cambio: 'manual' | 'automatico' | null; portas?: 2 | 4 | null; em: string; trocas: number } | null
   /** Quando a serie FIPE foi consultada na fipe-api (cache de 7 dias; Relatorio 2.0 "consultado em"). */
   fipeConsultadoEm?: string | null
   /**

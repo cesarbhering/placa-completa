@@ -8,6 +8,7 @@
 
 import { fatosToyota } from './toyota-nome'
 import { versoesGwm, filtrarGwm } from './gwm-nome'
+import { versaoFipeAutomatica } from './cambio-nome'
 
 // Versoes/acabamentos conhecidos, ja normalizados (sem hifen/ponto, caixa alta).
 const VERSOES = new Set([
@@ -592,7 +593,93 @@ export function versoesParaExibir<T extends { modelo: string }>(lista: T[], desc
     const porCabine = restantes.filter((c) => candidatoTemCabine(c.modelo, cabine))
     if (porCabine.length) restantes = porCabine
   }
-  return filtrarPelaVersaoDoNome(restantes, descricao)
+  return filtrarPelasPalavrasDoNome(filtrarPelaVersaoDoNome(restantes, descricao), descricao)
+}
+
+// --- Words of the registration name (2026-12-05) ----------------------------
+// "FIAT/UNO ELECTRONIC" (1995): only two FIPE versions say Electronic, yet the
+// list kept the Uno 1.5 and 1.6 (another engine) and the report had no value.
+// A name word of 4+ letters that some versions carry keeps the versions that
+// carry the most of those words. Abbreviation counts both ways: the name cuts
+// the FIPE word (STEP = STEPWAY, ECON = ECONOMY) or the FIPE writes it with a
+// dot ("ECON.", "Celeb."). Generation prefix (NOVO GOL) and the words other
+// steps already handle (fuel, gearbox, body, cabin, engine tech) never cut.
+const PALAVRAS_QUE_NAO_CORTAM = new Set([
+  ...PREFIXO_NAO_MODELO,
+  'FLEX', 'TOTAL', 'FUEL', 'FLEXFUEL', 'FLEXPOWER', 'FLEXONE', 'TETRAFUEL', 'GASOLINA', 'ALCOOL', 'ETANOL', 'DIESEL', 'HIBRIDO', 'ELETRICO',
+  'TURBO', 'AUTO', 'AUTOM', 'AUTOMATICO', 'AUTOMATICA', 'MANUAL', 'MECANICO',
+  'SEDAN', 'HATCH', 'HATCHBACK', 'CABINE', 'DUPLA', 'SIMPLES', 'PLUS', 'PICAPE', 'PICKUP',
+  'MPFI', 'TFSI', 'VTEC', 'IVTEC', 'DOHC', 'SOHC', 'CVVT', 'DVVT', 'TDCI', 'CRDI',
+])
+
+/** Letter tokens of a FIPE name; `abreviada` = written with a final dot ("ECON."). */
+function tokensDaVersao(modelo: string): { t: string; abreviada: boolean }[] {
+  const s = String(modelo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  return [...s.matchAll(/([A-Z]+)(\.)?/g)].map((m) => ({ t: m[1], abreviada: !!m[2] }))
+}
+
+function versaoTemPalavra(tokens: { t: string; abreviada: boolean }[], palavra: string): boolean {
+  return tokens.some(({ t, abreviada }) => t === palavra || t.startsWith(palavra) || (abreviada && t.length >= 3 && palavra.startsWith(t)))
+}
+
+export function filtrarPelasPalavrasDoNome<T extends { modelo: string }>(lista: T[], descricao: string | null | undefined): T[] {
+  if (lista.length < 2) return lista
+  const nome = modeloQueCasa(lista, descricao)
+  const palavras = [...new Set(palavrasDoNome(String(descricao || '')).map(norm))]
+    .filter((p) => /^[A-Z]{4,}$/.test(p) && p !== nome && !PALAVRAS_QUE_NAO_CORTAM.has(p))
+  if (!palavras.length) return lista
+  const pontos = lista.map((c) => {
+    const tokens = tokensDaVersao(c.modelo)
+    return palavras.filter((p) => versaoTemPalavra(tokens, p)).length
+  })
+  const max = Math.max(...pontos)
+  if (max === 0) return lista
+  const ficam = lista.filter((_, i) => pontos[i] === max)
+  return ficam.length < lista.length ? ficam : lista
+}
+
+// --- Doubt that is only about doors (2026-12-05) ------------------------------
+// No source tells the doors of a car (registration body is "not applicable",
+// 5 seats, and only ~1% of the names say 2P/4P). When the only difference left
+// is 2 x 4 doors, the report asks the buyer, like it asks the gearbox.
+
+/** Side doors of a FIPE version: 2p/3p = 2, 4p/5p = 4; none, or a name that covers both ("2p e 4p", "2/4p") = null. */
+export function portasLaterais(modelo: string): 2 | 4 | null {
+  const s = String(modelo || '')
+  if (/\b[2-5]\s*p?\s*(?:e|\/)\s*[2-5]p\b/i.test(s)) return null
+  const n = portasDaVersaoFipe(s)
+  return n === null ? null : n <= 3 ? 2 : 4
+}
+
+const RE_SW_FIPE = /\b(?:SW|WEEKEND|WEEK|PERUA|ESTATE|AVANT|VARIANT|TOURING|SPORTWAGON)\b/i
+const litrosDaVersao = (m: string) => [...String(m).matchAll(/(?<![\d.])(\d\.\d)(?![\d.])/g)].map((x) => x[1]).sort().join(',')
+const valvulasDaVersao = (m: string) => (String(m).match(/\b(\d{1,2})\s?V\b/i) || [])[1] ?? null
+// Fuel, engine-tech and gearbox words the FIPE writes in different ways for the
+// same car ("Mi Total Flex" x "T. Flex"): they do not tell two versions apart here.
+const PALAVRAS_DE_RUIDO = new Set(['MEC', 'AUT', 'MI', 'TOTAL', 'FLEX', 'FUEL', 'FLEXPOWER', 'FLEXP', 'MPI', 'MPFI', 'MPF', 'EFI', 'SPI', 'VHC', 'VHCE'])
+const palavrasDaVersao = (m: string) => new Set(tokensDaVersao(m).map((x) => x.t).filter((t) => t.length >= 2 && !PALAVRAS_DE_RUIDO.has(t)))
+
+/**
+ * Exactly two versions, one with 2 side doors and one with 4, and nothing else
+ * apart: the words of one name are inside the other ("Uno Mille 1.0
+ * Electronic 4p" x "Uno Mille 1.0/ i.e./Electronic/Brio 2p"), same engine
+ * size, valves, turbo, body and gearbox. Otherwise null.
+ */
+export function opcoesDePortas<T extends { modelo: string }>(versoes: T[]): { duas: T; quatro: T } | null {
+  if (versoes.length !== 2) return null
+  const [a, b] = versoes
+  const pa = portasLaterais(a.modelo), pb = portasLaterais(b.modelo)
+  if (pa === null || pb === null || pa === pb) return null
+  const wa = palavrasDaVersao(a.modelo), wb = palavrasDaVersao(b.modelo)
+  const dentro = (x: Set<string>, y: Set<string>) => [...x].every((w) => y.has(w))
+  if (!dentro(wa, wb) && !dentro(wb, wa)) return null
+  if (litrosDaVersao(a.modelo) !== litrosDaVersao(b.modelo)) return null
+  const va = valvulasDaVersao(a.modelo), vb = valvulasDaVersao(b.modelo)
+  if (va && vb && va !== vb) return null
+  const igual = (re: RegExp) => re.test(a.modelo) === re.test(b.modelo)
+  if (!igual(RE_TURBO_FIPE) || !igual(RE_SEDA_FIPE) || !igual(RE_SW_FIPE)) return null
+  if (versaoFipeAutomatica(a.modelo) !== versaoFipeAutomatica(b.modelo)) return null
+  return pa === 2 ? { duas: a, quatro: b } : { duas: b, quatro: a }
 }
 
 /**

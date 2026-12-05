@@ -16,7 +16,7 @@ import { inicioTardioDoHistorico } from '~/shared/historico-fipe'
 import { metaCupomRecompra, linkWhatsappRecompra, pctDoCupom } from '~/shared/cupom-recompra-texto'
 import { codigoFipeDoRelatorio } from '~/shared/codigo-fipe'
 import { codigoDaTabela, tabelaDoSegmento } from '~/shared/tabela-fipe'
-import { versoesParaExibir } from '~/shared/versao-fipe'
+import { versoesParaExibir, opcoesDePortas } from '~/shared/versao-fipe'
 import { fipeEIncerta } from '~/shared/fipe-incerta'
 import { opcoesDeCambio } from '~/shared/cambio-nome'
 import { linhaRecallGrade } from '~/shared/recall-grade'
@@ -1317,6 +1317,19 @@ const outraOpcaoCambio = computed(() => {
   const o = opcaoCambio.value, e = escolhaCambio.value
   if (!o || !e) return null
   return e.codigo_fipe === o.manual.codigo_fipe ? { rotulo: 'automático', c: o.automatico } : e.codigo_fipe === o.automatico.codigo_fipe ? { rotulo: 'manual', c: o.manual } : null
+})
+// Only the doors separate the two versions (2026-12-05): the buyer taps the
+// doors of the car, same flow and endpoint as the gearbox.
+const opcaoPortas = computed(() => opcoesDePortas(versoesCompativeis.value))
+const escolhaPortas = computed<2 | 4 | null>(() => {
+  const o = opcaoPortas.value, e = vc.value?.fipeEscolhaCliente
+  if (!o || !e) return null
+  return e.codigo_fipe === o.duas.codigo_fipe ? 2 : e.codigo_fipe === o.quatro.codigo_fipe ? 4 : null
+})
+const outraOpcaoPortas = computed(() => {
+  const o = opcaoPortas.value
+  if (!o || !escolhaPortas.value) return null
+  return escolhaPortas.value === 2 ? { rotulo: '4 portas', c: o.quatro } : { rotulo: '2 portas', c: o.duas }
 })
 const escolhendoCambio = ref<string | null>(null)
 const erroEscolhaCambio = ref('')
@@ -3333,6 +3346,22 @@ onUnmounted(() => {
                  dizer que uma scooter vale R$58 mil. -->
             <!-- Camada 3: so o cambio separa as versoes. O cliente toca no do
                  carro dele. -->
+            <!-- Only the doors separate the two versions (2026-12-05). -->
+            <div v-if="(fipeIncerta || fipeEstimada) && opcaoPortas" class="rel__cambio">
+              <p class="rel__cambio-tit">Seu carro tem 2 ou 4 portas?</p>
+              <p class="rel__cambio-txt">A tabela FIPE tem as duas versões deste modelo e o cadastro não informa as portas. Toque na resposta certa: o valor, o histórico e o seguro passam a ser os dessa versão. Conte só as portas laterais, sem a tampa do porta-malas.</p>
+              <div class="rel__cambio-ops">
+                <button type="button" class="rel__cambio-op" :disabled="!!escolhendoCambio" @click="escolherCambio(opcaoPortas.duas.codigo_fipe)">
+                  <span>2 portas</span><strong>{{ opcaoPortas.duas.valor ? brl(opcaoPortas.duas.valor) : '-' }}</strong>
+                  <small v-if="escolhendoCambio === opcaoPortas.duas.codigo_fipe">Atualizando…</small>
+                </button>
+                <button type="button" class="rel__cambio-op" :disabled="!!escolhendoCambio" @click="escolherCambio(opcaoPortas.quatro.codigo_fipe)">
+                  <span>4 portas</span><strong>{{ opcaoPortas.quatro.valor ? brl(opcaoPortas.quatro.valor) : '-' }}</strong>
+                  <small v-if="escolhendoCambio === opcaoPortas.quatro.codigo_fipe">Atualizando…</small>
+                </button>
+              </div>
+              <p v-if="erroEscolhaCambio" class="rel__cambio-erro">{{ erroEscolhaCambio }}</p>
+            </div>
             <div v-if="fipeIncerta && opcaoCambio" class="rel__cambio">
               <p class="rel__cambio-tit">Seu carro é manual ou automático?</p>
               <p class="rel__cambio-txt">A tabela FIPE tem as duas versões deste modelo e o cadastro não informa o câmbio. Toque no do seu carro: o valor, o histórico e o seguro passam a ser os dessa versão.</p>
@@ -3348,7 +3377,7 @@ onUnmounted(() => {
               </div>
               <p v-if="erroEscolhaCambio" class="rel__cambio-erro">{{ erroEscolhaCambio }}</p>
             </div>
-            <div v-else-if="fipeIncerta" class="rel__fipe-incerta">
+            <div v-else-if="fipeIncerta && !opcaoPortas" class="rel__fipe-incerta">
               <p class="rel__fipe-incerta-tit">Não foi possível identificar a versão FIPE com segurança</p>
               <p class="rel__fipe-incerta-txt">
                 <template v-if="versoesCompativeis.length > 1">A tabela FIPE tem mais de uma versão compatível com a configuração deste veículo, e nenhuma bate o suficiente para afirmarmos qual é a certa. Confira no documento qual versão é a sua e use o valor correspondente na lista abaixo.</template>
@@ -3356,7 +3385,7 @@ onUnmounted(() => {
               </p>
             </div>
 
-            <div v-else class="rel__valores">
+            <div v-else-if="!fipeIncerta" class="rel__valores">
               <div v-if="fipeNaoLocalizada" class="rel__valor">
                 <span class="rel__valor-k">Valor FIPE</span>
                 <span class="rel__valor-v rel__valor-v--nl">{{ fipeAnteriorATabela ? 'não existe para este ano' : 'não localizado para esta versão' }}</span>
@@ -3370,10 +3399,16 @@ onUnmounted(() => {
                 <span v-if="fipeEstimada" class="rel__valor-nota">Valor FIPE estimado pela versão mais provável. Confira a versão abaixo.</span>
                 <span v-if="codigoFipe" class="rel__valor-nota">Código FIPE: {{ codigoFipe }}</span>
                 <span v-if="dadosFipe" class="rel__valor-nota rel__dados-de">{{ dadosFipe }}</span>
-                <span v-if="escolhaCambio?.cambio" class="rel__valor-nota">
+                <span v-if="escolhaCambio?.cambio && !escolhaPortas" class="rel__valor-nota">
                   Câmbio indicado por você: {{ escolhaCambio.cambio === 'manual' ? 'manual' : 'automático' }}.
                   <button v-if="outraOpcaoCambio" type="button" class="rel__cambio-trocar" :disabled="!!escolhendoCambio" @click="escolherCambio(outraOpcaoCambio.c.codigo_fipe)">
                     {{ escolhendoCambio ? 'Atualizando…' : `Trocar para ${outraOpcaoCambio.rotulo}` }}
+                  </button>
+                </span>
+                <span v-if="escolhaPortas" class="rel__valor-nota">
+                  Portas indicadas por você: {{ escolhaPortas }}.
+                  <button v-if="outraOpcaoPortas" type="button" class="rel__cambio-trocar" :disabled="!!escolhendoCambio" @click="escolherCambio(outraOpcaoPortas.c.codigo_fipe)">
+                    {{ escolhendoCambio ? 'Atualizando…' : `Trocar para ${outraOpcaoPortas.rotulo}` }}
                   </button>
                 </span>
                 <span v-if="erroEscolhaCambio && !fipeIncerta" class="rel__cambio-erro">{{ erroEscolhaCambio }}</span>
