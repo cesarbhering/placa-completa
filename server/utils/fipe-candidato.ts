@@ -17,7 +17,7 @@ import { marcaExibicao } from '../../shared/marca-exibicao'
 import { codigoDaTabela, type TabelaFipe } from '../../shared/tabela-fipe'
 import { cambioDoNome, cambioPorSufixo, versaoFipeManual, versaoFipeAutomatica, opcoesDeCambio } from '../../shared/cambio-nome'
 import { cambioPeloChassi } from '../../shared/cambio-chassi'
-import { filtrarPelaVersaoDoNome, filtrarPeloModeloDoNome, filtrarPelaVariante, filtrarPeloNomeDoVeiculo, versaoDoNome, siglasParaPrompt, fatosMercedes, LEGENDA_MERCEDES, fatosPicapeGM, LEGENDA_PICAPE_GM, LEGENDA_RENAULT, faltaVersaoDoNome, modeloQueCasa } from '../../shared/versao-fipe'
+import { filtrarPelaVersaoDoNome, filtrarPeloModeloDoNome, filtrarPelaVariante, filtrarPeloNomeDoVeiculo, versaoDoNome, siglasParaPrompt, fatosMercedes, LEGENDA_MERCEDES, fatosPicapeGM, LEGENDA_PICAPE_GM, LEGENDA_RENAULT, faltaVersaoDoNome, modeloQueCasa, filtrarPelasPalavrasDoNome, opcoesDePortas, portasDoNome } from '../../shared/versao-fipe'
 import { fatosToyota, LEGENDA_TOYOTA } from '../../shared/toyota-nome'
 import { LEGENDA_GWM } from '../../shared/gwm-nome'
 import { ehEletricoPuro, ehHibrido, ehPlugin } from '../../shared/propulsao'
@@ -1394,15 +1394,24 @@ export async function escolherMelhorFipe(input: FipeMelhorCandidatoInput): Promi
     // Caminhao: os eixos do registro escolhem entre "F-13000" e "F-13000
     // 3-Eixos" antes de qualquer juiz. Deterministico; se sobrar mais de um,
     // segue o fluxo de sempre com a lista ja enxugada.
-    const filtrados = doFunil.length > 1 && ehCaminhao(input, tabela)
+    const porEixos = doFunil.length > 1 && ehCaminhao(input, tabela)
       ? filtrarPorEixos(doFunil, input.senatran?.quantidadeDeEixos)
       : doFunil
-    if (filtrados.length === 1 && doFunil.length > 1) {
-      const escolhido = await comCodigoModelo(filtrados[0], marca, input.fipeApiUrl, input.fipeApiToken)
+    if (porEixos.length === 1 && doFunil.length > 1) {
+      const escolhido = await comCodigoModelo(porEixos[0], marca, input.fipeApiUrl, input.fipeApiToken)
       return {
-        escolhido, decididoPor: 'eixos', candidatos: filtrados, confianca: 'alta',
+        escolhido, decididoPor: 'eixos', candidatos: porEixos, confianca: 'alta',
         justificativa: `${input.senatran?.quantidadeDeEixos} eixos no cadastro`,
       }
+    }
+
+    // Words of the registration name (2026-12-05, "FIAT/UNO ELECTRONIC"): the
+    // versions that carry the most of them stay (shared/versao-fipe.ts). One
+    // left out of several is a decision by rule.
+    const filtrados = filtrarPelasPalavrasDoNome(porEixos, input.senatran?.descricaoMarcaModelo)
+    if (filtrados.length === 1 && porEixos.length > 1) {
+      const escolhido = await comCodigoModelo(filtrados[0], marca, input.fipeApiUrl, input.fipeApiToken)
+      return { escolhido, decididoPor: 'regra_versao', candidatos: filtrados, confianca: 'alta', justificativa: 'registration name word' }
     }
 
     const pelaPalavra = desempatePorPalavras(filtrados, input.senatran?.descricaoMarcaModelo)
@@ -1438,6 +1447,14 @@ export async function escolherMelhorFipe(input: FipeMelhorCandidatoInput): Promi
         const escolhido = await comCodigoModelo(achado, marca, input.fipeApiUrl, input.fipeApiToken)
         return { escolhido, decididoPor: 'regra', candidatos: [achado], confianca: 'alta', justificativa: 'cambio pelo prefixo do chassi' }
       }
+    }
+
+    // Doubt only about doors (2026-12-05): no source tells the doors of a car,
+    // so the judge would guess. Honest doubt with the two versions; the report
+    // asks "2 ou 4 portas?" (pages/premium/[token].vue) and valor-custo.ts
+    // estimates by the cheaper one meanwhile.
+    if (!portasDoNome(fatos.descricao) && opcoesDePortas(filtrados)) {
+      return { escolhido: null, decididoPor: 'ambiguo', candidatos: filtrados, confianca: 'baixa', justificativa: 'doubt only about doors' }
     }
 
     if (!input.anthropicApiKey) {

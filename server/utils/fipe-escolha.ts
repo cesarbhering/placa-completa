@@ -1,4 +1,5 @@
 import { cambioDaVersaoFipe, type Cambio } from '../../shared/cambio-nome'
+import { portasLaterais } from '../../shared/versao-fipe'
 
 // Camada 3 da desambiguacao manual x automatico: o cliente toca no cambio do
 // carro dele e o relatorio passa a usar AQUELA versao (valor, historico,
@@ -11,6 +12,8 @@ export interface EscolhaFipe {
   codigo_fipe: string
   modelo: string
   cambio: Cambio | null
+  /** Side doors of the chosen version (2026-12-05): training data, like the gearbox. */
+  portas: 2 | 4 | null
   em: string
   trocas: number
 }
@@ -43,6 +46,7 @@ export function aplicarEscolha(vcAntigo: any, vcNovo: any, candidato: { codigo_f
     codigo_fipe: candidato.codigo_fipe,
     modelo: candidato.modelo,
     cambio: cambioDaVersaoFipe(candidato.modelo),
+    portas: portasLaterais(candidato.modelo),
     em: agora.toISOString(),
     trocas: (anterior?.trocas ?? 0) + (anterior ? 1 : 0),
   }

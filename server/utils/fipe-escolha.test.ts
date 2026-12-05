@@ -37,12 +37,36 @@ describe('aplicarEscolha', () => {
     expect(vc.fipe).toBe('R$ 48.000,00')
     expect(vc.fipeCandidato).toEqual(SNAP.valorCusto.fipeCandidato)
     expect(vc.fipeNaoLocalizado).toBeUndefined()
-    expect(vc.fipeEscolhaCliente).toEqual({ codigo_fipe: '025310-3', modelo: 'MARCH SV 1.6 16V FlexStart 5p Mec.', cambio: 'manual', em: '2026-10-09T12:00:00.000Z', trocas: 0 })
+    expect(vc.fipeEscolhaCliente).toEqual({ codigo_fipe: '025310-3', modelo: 'MARCH SV 1.6 16V FlexStart 5p Mec.', cambio: 'manual', portas: 4, em: '2026-10-09T12:00:00.000Z', trocas: 0 })
     expect(fipeEIncerta(vc)).toBe(false)
     const troca = aplicarEscolha(vc, { ...novo, fipe: 'R$ 52.000,00' }, { codigo_fipe: '025311-1', modelo: 'MARCH SV 1.6 16V FlexStart 5p Aut.' })
     expect(troca.fipeEscolhaCliente).toMatchObject({ cambio: 'automatico', trocas: 1 })
   })
   it('sem escolha, continua em duvida', () => {
     expect(fipeEIncerta(SNAP.valorCusto)).toBe(true)
+  })
+  it('records the side doors of the chosen version (FIPE 2p/3p = 2, 4p/5p = 4, none or both = null)', () => {
+    const portas = (modelo: string) => aplicarEscolha(SNAP.valorCusto, { fipe: 'R$ 9.110,00' }, { codigo_fipe: '001047-2', modelo }).fipeEscolhaCliente.portas
+    expect(portas('Uno Mille 1.0/ i.e./Electronic/Brio 2p')).toBe(2)
+    expect(portas('Fox 1.0 Mi Total Flex 8V 3p')).toBe(2)
+    expect(portas('Uno Mille 1.0 Electronic 4p')).toBe(4)
+    expect(portas('Fox 1.0 Mi Total Flex 8V 5p')).toBe(4)
+    expect(portas('Uno 1.6 mpi 2p e 4p')).toBeNull()
+    expect(portas('Saveiro Trendline 1.6 T.Flex 8V')).toBeNull()
+  })
+})
+
+describe('report page asks the doors (2026-12-05)', () => {
+  it('asks 2 or 4 doors with both versions, shows the answer with a switch, hides the doubt text meanwhile', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const vue = readFileSync(join(process.cwd(), 'pages/premium/[token].vue'), 'utf8')
+    expect(vue).toContain('v-if="(fipeIncerta || fipeEstimada) && opcaoPortas"')
+    expect(vue).toContain('Seu carro tem 2 ou 4 portas?')
+    expect(vue).toContain('@click="escolherCambio(opcaoPortas.duas.codigo_fipe)"')
+    expect(vue).toContain('@click="escolherCambio(opcaoPortas.quatro.codigo_fipe)"')
+    expect(vue).toContain('Portas indicadas por você: {{ escolhaPortas }}.')
+    expect(vue).toContain('v-else-if="fipeIncerta && !opcaoPortas"')
+    expect(vue).toContain('v-else-if="!fipeIncerta" class="rel__valores"')
   })
 })

@@ -2018,3 +2018,49 @@ describe('abreviacao do cadastro nao decide quando outra versao e a mesma com um
     expect(desempatePorPalavras(c, 'JEEP/COMMANDER LIM T270')?.codigo_fipe).toBe('017081-0')
   })
 })
+
+describe('registration words and the doors-only doubt in the funnel (2026-12-05)', () => {
+  beforeEach(() => { vi.unstubAllGlobals() })
+  const UNO_1995 = [
+    { codigo_fipe: '001047-2', modelo: 'Uno Mille 1.0 Electronic 4p', valor: 9110 },
+    { codigo_fipe: '001046-4', modelo: 'Uno Mille 1.0/ i.e./Electronic/Brio 2p', valor: 9241 },
+    { codigo_fipe: '001054-5', modelo: 'Uno 1.6 mpi 2p e 4p', valor: 8597 },
+    { codigo_fipe: '001051-0', modelo: 'Uno CS/Top/Sport 1.5 i.e. / 1.5 /1.3', valor: 8599 },
+    { codigo_fipe: '001052-9', modelo: 'Uno CS/Top/Sport 1.5 i.e. / 1.5 4p', valor: 8806 },
+    { codigo_fipe: '001004-9', modelo: 'Tempra 2.0 8V 4p', valor: 9000 },
+  ]
+  const MOBI_2019 = [
+    { codigo_fipe: '001461-3', modelo: 'MOBI LIKE 1.0 Fire Flex 5p.', valor: 44577 },
+    { codigo_fipe: '001460-5', modelo: 'MOBI EASY 1.0 Fire Flex 5p.', valor: 41000 },
+    { codigo_fipe: '001475-3', modelo: 'MOBI TREKKING 1.0 Flex 5p.', valor: 52000 },
+    { codigo_fipe: '001477-0', modelo: 'MOBI DRIVE 1.0 Flex 6V 5p', valor: 55000 },
+  ]
+  const juiz = vi.fn()
+  const mock = (lista: any[]) => vi.fn(async (url: string) => {
+    if (String(url).includes('/modelos')) return { ok: true, json: async () => ({ data: lista }) } as any
+    if (String(url).includes('anthropic')) { juiz(); throw new Error('timeout') }
+    return { ok: false, json: async () => ({}) } as any
+  })
+  const carro = (descricao: string, ano: number, cilindrada: number) => ({
+    senatran: { descricaoMarcaModelo: descricao, anoModelo: ano, cilindrada, descricaoTipoVeiculo: 'AUTOMOVEL' },
+    wdapi: { marca: 'FIAT', MODELO: descricao.split('/')[1], anoModelo: String(ano), fipe: { dados: [] } },
+    fipeApiUrl: 'http://f', fipeApiToken: 't', anthropicApiKey: 'k',
+  })
+
+  it('the name word leaves only the doors in doubt: honest doubt with the two versions, no judge call', async () => {
+    juiz.mockClear()
+    vi.stubGlobal('fetch', mock(UNO_1995))
+    const r = await escolherMelhorFipe(carro('FIAT/UNO ELECTRONIC', 1995, 0))
+    expect(r.decididoPor).toBe('ambiguo')
+    expect(r.escolhido).toBeNull()
+    expect(r.candidatos.map((c) => c.codigo_fipe).sort()).toEqual(['001046-4', '001047-2'])
+    expect(juiz).not.toHaveBeenCalled()
+  })
+
+  it('a name word that only one version has decides by rule', async () => {
+    vi.stubGlobal('fetch', mock(MOBI_2019))
+    const r = await escolherMelhorFipe(carro('FIAT/MOBI LIKE', 2019, 999))
+    expect(r.decididoPor).toBe('regra_versao')
+    expect(r.escolhido?.codigo_fipe).toBe('001461-3')
+  })
+})
