@@ -31,6 +31,74 @@ describe('MA', () => {
     expect(b.autuacoes_itens).toHaveLength(2)
     expect(Object.keys(b.autuacoes_itens[0]).sort()).toEqual(['ait', 'codigo', 'data', 'descricao', 'hora', 'local', 'municipio', 'orgao', 'prazo_defesa', 'prazo_recurso', 'situacao', 'valor_previsto'])
   })
+
+  // Shape seen on 2026-12-05 (synthetic values): the fine comes as one line and
+  // the place as text; the debts list repeats each fine with interest and
+  // brings the licensing years.
+  describe('fines as one line, debts with interest and licensing years (2026-12-05)', () => {
+    afterEach(() => { vi.useRealTimers() })
+    const linha = '25/12/2018-UF:PA-204270-XX1234567 -7455-0-TRANSITAR/VELOCIDADE SUPERIOR A MAXIMA EM ATE 20%'
+    const penalidade = {
+      valor: 'R$130,16', normalizado_valor: 130.16, descricao: 'TRANSITAR/VELOCIDADE SUPERIOR A MAXIMA EM ATE 20%',
+      numero_auto: linha + ' Renainf: 1234567890 Em Aberto',
+      local_complemento: 'AV TESTE N 100 Em BELEM no dia 25/12/2018 02:46',
+    }
+    const debito = (descricao: string, atual: number, vencimento: string, nominal = atual) => ({
+      descricao, vencimento, atual: String(atual).replace('.', ','), nominal: String(nominal).replace('.', ','),
+      normalizado_atual: atual, normalizado_nominal: nominal,
+    })
+    const resposta = (debitos: any[], penalidades: any[] = [penalidade]) => ({
+      ...MA, penalidades: { listagem: penalidades }, debitos: { listagem: debitos },
+    })
+
+    it('date, time, place, city and auto number of the fine come apart', () => {
+      const b: any = blocoDetranDaUf('MA', resposta([]))
+      expect(b.multas_itens).toHaveLength(1)
+      expect(b.multas_itens[0]).toMatchObject({
+        auto: 'XX1234567', descricao: 'TRANSITAR/VELOCIDADE SUPERIOR A MAXIMA EM ATE 20%', dataInfracao: '25/12/2018',
+        horaInfracao: '02:46', local: 'AV TESTE N 100', municipio: 'BELEM', valor: 130.16,
+      })
+      expect(b.multas_total_centavos).toBe(13016)
+    })
+
+    it('the same fine in the debts list gives the amount with interest and the due date, not another debt', () => {
+      const b: any = blocoDetranDaUf('MA', resposta([debito(linha + ' Venc. 20/02/2020', 221.77, '20/02/2020', 130.16)]))
+      expect(b.multas_atualizado_centavos).toBe(22177)
+      expect(b.multas_itens[0].dataVencimento).toBe('20/02/2020')
+      expect(b.restricoes_detran).toEqual([])
+    })
+
+    it('licensing years become the licensing total, the open years and the last licensed year', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-12-05T12:00:00Z'))
+      const b: any = blocoDetranDaUf('MA', resposta([
+        debito('LICENCIAMENTO DO VEICULO 2025', 157.33, '02/06/2025'),
+        debito('LICENCIAMENTO DO VEICULO 2024', 85, '03/06/2024'),
+      ]))
+      expect(b.licenciamento_centavos).toBe(24233)
+      expect(b.licenciamento_exercicios).toEqual([{ ano: 2024, centavos: 8500 }, { ano: 2025, centavos: 15733 }])
+      expect(b.licenciamento_atrasado_ano).toBe(2023)
+      expect(b.ultimo_licenciamento_ano).toBe(2023)
+      expect(b.restricoes_detran).toEqual([])
+    })
+
+    it('licensing of the year that is not due yet is open, not overdue', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-03-01T12:00:00Z'))
+      const b: any = blocoDetranDaUf('MA', resposta([debito('LICENCIAMENTO DO VEICULO 2026', 157.33, '04/06/2026')], []))
+      expect(b.licenciamento_centavos).toBe(15733)
+      expect(b.licenciamento_atrasado_ano).toBeNull()
+      expect(b.ultimo_licenciamento_ano).toBe(2025)
+    })
+
+    it('other debts stay as other debts, and a fine line with no listed fine is not dropped', () => {
+      const solta = '01/02/2025-UF:MA-123456-YY7654321 -5010-0-AVANCAR O SINAL VERMELHO Venc. 01/04/2025'
+      const b: any = blocoDetranDaUf('MA', resposta([debito('TAXA DE VISTORIA', 99.5, '10/01/2026'), debito(solta, 300, '01/04/2025')], []))
+      expect(b.restricoes_detran.map((r: any) => r.tipo)).toEqual(['outros_debitos', 'outros_debitos'])
+      expect(b.restricoes_detran[0].texto).toBe('TAXA DE VISTORIA: R$ 99,50')
+      expect(b.multas_atualizado_centavos ?? null).toBeNull()
+    })
+  })
 })
 
 describe('AC', () => {
