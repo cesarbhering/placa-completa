@@ -90,6 +90,30 @@ function limparFundo(v: unknown, prof = 0): unknown {
   return v
 }
 
+// Lote provavel da Sodre na passagem do jornal (04/12/2026): lista fechada de
+// campos. O link do lote so passa se for pagina de lote da Sodre, e sai como
+// `pagina` (url_lote e chave interna e nunca chega ao navegador).
+const PAGINA_LOTE_SODRE = /^https:\/\/www\.sodresantoro\.com\.br\/lote\/\d+\/?$/
+const CAMPOS_LOTE_PROVAVEL = ['nivel', 'casa', 'leilao', 'lote', 'data_leilao', 'patio', 'monta', 'km', 'situacao', 'marca', 'modelo', 'ano_fab', 'ano_mod', 'criterio']
+
+function loteProvavelPublico(lp: any): Record<string, unknown> | null {
+  if (!lp || typeof lp !== 'object' || Array.isArray(lp)) return null
+  const out: Record<string, unknown> = {}
+  for (const k of CAMPOS_LOTE_PROVAVEL) {
+    const v = lp[k]
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v
+    else if (typeof v === 'string' && v.trim()) { const t = semProcesso(v.trim()); if (t) out[k] = t }
+  }
+  if (Array.isArray(lp.fotos)) {
+    out.fotos = lp.fotos
+      .filter((f: any) => f && typeof f.foto_ref === 'string' && /^[A-Za-z0-9._~-]{8,512}$/.test(f.foto_ref))
+      .map((f: any) => ({ ordem: Number(f.ordem) || 0, ...(typeof f.vista === 'string' ? { vista: f.vista } : {}), foto_ref: f.foto_ref }))
+  }
+  if (typeof lp.fotos_pendente === 'boolean') out.fotos_pendente = lp.fotos_pendente
+  if (typeof lp.url_lote === 'string' && PAGINA_LOTE_SODRE.test(lp.url_lote.trim())) out.pagina = lp.url_lote.trim()
+  return out
+}
+
 /** Uma passagem sem processo judicial e sem comitente PF. Nao muta a entrada. */
 export function passagemLgpd<T extends Record<string, any>>(p: T): T {
   if (!p || typeof p !== 'object') return p
@@ -102,6 +126,8 @@ export function passagemLgpd<T extends Record<string, any>>(p: T): T {
   }
   out.ref = p.ref == null || refEhProcesso(p.ref) || (judicial && /\d{6,}/.test(String(p.ref).replace(/\D/g, ''))) ? null : semProcesso(String(p.ref)) || null
   out.comitente = comitentePublico(p.comitente)
+  const lp = loteProvavelPublico(p?.detalhes?.lote_provavel)
+  if (lp) out.detalhes = { ...(out.detalhes && typeof out.detalhes === 'object' ? out.detalhes : {}), lote_provavel: lp }
   return out as T
 }
 

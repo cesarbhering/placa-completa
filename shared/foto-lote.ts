@@ -99,7 +99,9 @@ export function fotoRefDoRelatorio(snapshot: any, ref: string): boolean {
   if (!Array.isArray(passagens) || !ref) return false
   return passagens.some((p: any) =>
     (Array.isArray(p?.foto_refs) ? p.foto_refs : fotoRefsDaPassagem(p)).some((f: FotoRef) => f.ref === ref)
-    || (Array.isArray(p?.video_refs) ? p.video_refs : videosDaPassagem(p)).some((v: VideoLote) => v.ref === ref))
+    || (Array.isArray(p?.video_refs) ? p.video_refs : videosDaPassagem(p)).some((v: VideoLote) => v.ref === ref)
+    // Fotos do lote provavel da Sodre na passagem do jornal (04/12/2026).
+    || fotoRefsDaPassagem({ detalhes: { fotos: p?.detalhes?.lote_provavel?.fotos } }).some((f: FotoRef) => f.ref === ref))
 }
 
 /** Um item do carrossel do lote. */

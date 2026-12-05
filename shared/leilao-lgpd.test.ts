@@ -84,3 +84,26 @@ describe('LGPD do historico de leilao', () => {
     expect(h.passagens[0].comitente).toBeNull()
   })
 })
+
+describe('lote provavel da Sodre na passagem do jornal (04/12/2026)', () => {
+  const ref = 'ref1.abcdefABCDEF0123456789'
+  const passagem = {
+    fonte: 'primeiro_lance', nivel: 'possivel',
+    detalhes: { lote_provavel: {
+      nivel: 'provavel', casa: 'Sodre Santoro', leilao: '29135', lote: '0200', data_leilao: '2025-03-22', km: 84210,
+      situacao: 'vendido', url_lote: 'https://www.sodresantoro.com.br/lote/123456', criterio: 'Chassi igual ao do jornal.',
+      fotos: [{ ordem: 1, foto_ref: ref, url_origem: 'https://cdn.sodre/1.jpg' }], fotos_pendente: false, campo_novo: 'x',
+    } },
+  }
+  it('passa so a lista fechada de campos; url_lote vira pagina quando e lote da Sodre', () => {
+    const lp: any = (passagemLgpd(passagem) as any).detalhes.lote_provavel
+    expect(lp).toMatchObject({ leilao: '29135', lote: '0200', data_leilao: '2025-03-22', km: 84210, situacao: 'vendido', pagina: 'https://www.sodresantoro.com.br/lote/123456', fotos_pendente: false })
+    expect(lp.fotos).toEqual([{ ordem: 1, foto_ref: ref }])
+    expect(lp.url_lote).toBeUndefined()
+    expect(lp.campo_novo).toBeUndefined()
+  })
+  it('link que nao e de lote da Sodre nao passa', () => {
+    const outro = { ...passagem, detalhes: { lote_provavel: { ...passagem.detalhes.lote_provavel, url_lote: 'https://arquivo.exemplo/edital.pdf' } } }
+    expect((passagemLgpd(outro) as any).detalhes.lote_provavel.pagina).toBeUndefined()
+  })
+})
