@@ -90,10 +90,12 @@ function limparFundo(v: unknown, prof = 0): unknown {
   return v
 }
 
-// Lote provavel da Sodre na passagem do jornal (04/12/2026): lista fechada de
-// campos. O link do lote so passa se for pagina de lote da Sodre, e sai como
-// `pagina` (url_lote e chave interna e nunca chega ao navegador).
-const PAGINA_LOTE_SODRE = /^https:\/\/www\.sodresantoro\.com\.br\/lote\/\d+\/?$/
+// Probable Sodre lot on a newspaper auction passage (2026-12-04): closed field
+// list. The lot link only passes when it is a Sodre lot page, and goes out as
+// `pagina` (url_lote is an internal key and never reaches the browser). Since
+// 2026-12-05 a Sodre lot page is /leilao/<auction>/lote/<lot>; the old
+// /lote/<id> route is a 404.
+const PAGINA_LOTE_SODRE = /^https:\/\/www\.sodresantoro\.com\.br\/leilao\/\d+\/lote\/\d+\/?$/
 const CAMPOS_LOTE_PROVAVEL = ['nivel', 'casa', 'leilao', 'lote', 'data_leilao', 'patio', 'monta', 'km', 'situacao', 'marca', 'modelo', 'ano_fab', 'ano_mod', 'criterio']
 
 function loteProvavelPublico(lp: any): Record<string, unknown> | null {

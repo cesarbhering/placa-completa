@@ -1,12 +1,12 @@
 /**
- * Lote provavel da Sodre na passagem do jornal (Primeiro Lance), pedido do
- * Cesar de 03/12/2026: a leiloes-api casa a lista do jornal com o lote da
- * Sodre (chassi igual ao do jornal e um unico lote com o final da placa) e
- * manda detalhes.lote_provavel. O relatorio mostra esse lote rotulado como
- * "provavel", com as fotos dele, sem misturar com as do jornal.
+ * Probable Sodre lot on a newspaper auction passage (Primeiro Lance), Cesar's
+ * request of 2026-12-03: leiloes-api matches the newspaper list with the Sodre
+ * lot (same chassis as the newspaper and a single lot with the plate ending)
+ * and sends detalhes.lote_provavel. The report shows that lot labeled as
+ * "provavel", with its own photos, kept apart from the newspaper's.
  *
- * Entrada: o objeto que sai de passagemLgpd (shared/leilao-lgpd.ts), que ja
- * passou pela lista fechada de campos e traz o link em `pagina`.
+ * Input: the object that comes out of passagemLgpd (shared/leilao-lgpd.ts),
+ * already reduced to the closed field list and carrying the link in `pagina`.
  */
 import { midiasDaPassagem, type MidiaLote } from './foto-lote'
 
@@ -28,20 +28,21 @@ const SITUACAO: Record<string, string> = {
   andamento: 'Em andamento',
 }
 
-const PAGINA_SODRE = /^https:\/\/www\.sodresantoro\.com\.br\/lote\/\d+\/?$/
+// Sodre lot page. Since 2026-12-05 it is /leilao/<auction>/lote/<lot>; the old /lote/<id> route is a 404.
+const PAGINA_SODRE = /^https:\/\/www\.sodresantoro\.com\.br\/leilao\/\d+\/lote\/\d+\/?$/
 
 const texto = (v: unknown): string | null => {
   const s = typeof v === 'string' || typeof v === 'number' ? String(v).trim() : ''
   return s || null
 }
 
-/** "2025-03-22" -> "22/03/2025"; ano antes de 1900 e data vazia de sistema: nada. */
+/** "2025-03-22" -> "22/03/2025"; a year before 1900 or an empty system date gives nothing. */
 function dataBr(v: unknown): string | null {
   const m = String(v ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/)
   return m && Number(m[1]) >= 1900 ? `${m[3]}/${m[2]}/${m[1]}` : null
 }
 
-/** "guarulhos i/sp" -> "Guarulhos I/SP": palavras com inicial maiuscula, numeral romano e UF em maiusculas. */
+/** "guarulhos i/sp" -> "Guarulhos I/SP": capitalized words, roman numerals and state code in upper case. */
 function patioLegivel(v: unknown): string | null {
   const s = texto(v)
   if (!s) return null
