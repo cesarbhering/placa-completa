@@ -101,3 +101,12 @@ describe('fotos que chegam depois da venda', () => {
     expect(passagemPrecisaDeFoto({ ...base, fotos: ['https://fotos.placacompleta.com.br/a.jpg'] })).toBe(false)
   })
 })
+
+describe('foto do lote provavel da Sodre conta como foto do relatorio (04/12/2026)', () => {
+  const ref = 'refLP.abcdefABCDEF0123456789'
+  const snap = { historicoLeilao: { passagens: [{ fonte: 'primeiro_lance', detalhes: { lote_provavel: { fotos: [{ ordem: 1, foto_ref: ref }] } } }] } }
+  it('ref do lote provavel e liberado; outro ref nao', () => {
+    expect(fotoRefDoRelatorio(snap, ref)).toBe(true)
+    expect(fotoRefDoRelatorio(snap, 'outroRef.abcdefABCDEF0123')).toBe(false)
+  })
+})

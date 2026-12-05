@@ -38,6 +38,7 @@ import { PLANOS, precoBRL } from '~/shared/planos'
 import { abPrecoLigadoPorEnv, precoDoPlano, resolverBracoComPedido, type BracoPreco } from '~/shared/ab-preco'
 import { ROTULO_RESTRICAO, explicaRestricao, filtrarItensRestricao, ehEstoqueRenave, RENAVE_EXPLICACAO, ehRenajud, RENAJUD_EXPLICACAO, PARECER_SO_RENAVE, itemInformativo, itensQueRestringem, itemAnotacao, anotacoesDoCadastro, TITULO_ANOTACOES, fraseParecerAnotacoes } from '~/shared/restricoes'
 import { fotoRefsDaPassagem, urlFotoLote, altFotoLote, fotosPendentes, midiasDaPassagem } from '~/shared/foto-lote'
+import { loteProvavelParaTela } from '~/shared/lote-provavel'
 import { resumoSoPossivel, parecerComPossivel, cartaoSoPossivel, estadoCartaoLeilao, PARECER_SO_POSSIVEL_TITULO } from '~/shared/leilao-copy'
 import { detalhesLegiveis, explicaGravidade, comAcentos, semValorEmReais, fonteExibicaoLeilao, historicoNaTela, comitenteExibicao, fraseComitente, tipoComitente, paginaPublicaLeilao, AVISO_PAGINA_PUBLICA, passagemCertezaPorIdentificador, ligadoPeloMotor, confirmadoPeloConjunto, EXPLICA_CONJUNTO, leiloeiroValido, textoCasaLeilao, textoDataLeilao } from '~/shared/leilao-exibicao'
 import { ehNotificacao, notificacaoCoberta, eventoNotificadoCoberto, tituloNotificacao, camposNotificacao, contarPassagens, linhaNotificacao, GRAVIDADE_NOTIFICADO, EXPLICA_NOTIFICACAO } from '~/shared/leilao-notificacao'
@@ -1003,6 +1004,8 @@ const passagensLeilao = computed(() => {
     ],
     // Carrossel: fotos por ordem e depois os videos (R2, YouTube/Vimeo ou link da leiloeira).
     midias: midiasDaPassagem(p, String(token)),
+    // Lote provavel da Sodre na passagem do jornal (04/12/2026): bloco proprio, com as fotos dele.
+    loteProvavel: loteProvavelParaTela(p.detalhes?.lote_provavel, String(token)),
     fotosAlt: (Array.isArray(p.foto_refs) ? p.foto_refs : fotoRefsDaPassagem(p)).map((f: any, i: number) => altFotoLote(f.vista, i)),
     // Fotos ainda chegando (detalhes.fotos_pendente): o card diz que esta
     // buscando; o job do servidor grava os foto_refs (Cesar, 18/out/2026).
@@ -3097,6 +3100,7 @@ onUnmounted(() => {
               <div v-for="p in passagensFortes" :key="p.idx" class="rel__leilao">
                 <!-- Ficha em linhas rotuladas (Cesar, 21/out/2026): components/LeilaoFicha.vue. -->
                 <LeilaoFicha :p="p" />
+                <LoteProvavel v-if="p.loteProvavel" :lp="p.loteProvavel" />
                 <ul v-if="p.alertas.length" class="rel__leilao-alertas">
                   <li v-for="a in p.alertas" :key="a">{{ a }}</li>
                 </ul>
@@ -3197,6 +3201,7 @@ onUnmounted(() => {
               <p v-else class="rel__leilao-possiveis-tit">Também {{ possiveisSemFoto.length === 1 ? 'há 1 registro possível, que pode ser outro veículo do mesmo modelo e ano' : `há ${possiveisSemFoto.length} registros possíveis, que podem ser outros veículos do mesmo modelo e ano` }}:</p>
               <div v-for="p in possiveisSemFoto" :key="`p${p.idx}`" class="rel__leilao rel__leilao--possivel">
                 <LeilaoFicha :p="p" />
+                <LoteProvavel v-if="p.loteProvavel" :lp="p.loteProvavel" />
                 <!-- Fotos e videos do lote em carrossel (27/out/2026), servidos do
                      nosso armazenamento: e o jeito de a pessoa conferir se e o veiculo dela. -->
                 <LoteCarrossel v-if="p.midias.length" :midias="p.midias" />
