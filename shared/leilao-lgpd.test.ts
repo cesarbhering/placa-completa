@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { comitentePublico, historicoLgpd, passagemLgpd, refEhProcesso, semProcesso } from './leilao-lgpd'
 
-// Nomes e numeros 100% sinteticos.
-describe('LGPD do historico de leilao', () => {
-  it('corta CNJ com e sem pontuacao e "Processo nº"', () => {
+// Names and numbers are 100% synthetic.
+describe('LGPD for the auction history', () => {
+  it('strips CNJ numbers with and without punctuation and "Processo nº"', () => {
     expect(semProcesso('Veiculo GOL 1.0 - Processo nº 0001234-56.2019.8.26.0100')).toBe('Veiculo GOL 1.0')
     expect(semProcesso('Leilao judicial 00012345620198260100 lote 3')).toBe('Leilao judicial lote 3')
     expect(semProcesso('Autos n. 123/2019, 1a Vara')).toBe('1a Vara')
     expect(semProcesso('Fiat Uno 2010 prata')).toBe('Fiat Uno 2010 prata')
   })
 
-  it('ref de processo vira null; edital comum fica', () => {
+  it('a court case ref becomes null; a regular notice ref stays', () => {
     expect(refEhProcesso('0001234-56.2019.8.26.0100')).toBe(true)
     expect(refEhProcesso('Processo 123/2018')).toBe(true)
     expect(refEhProcesso('12345')).toBe(false)
@@ -19,7 +19,7 @@ describe('LGPD do historico de leilao', () => {
     expect(passagemLgpd({ fonte: 'eleiloes', ref: '1234567' }).ref).toBeNull()
   })
 
-  it('comitente so empresa ou orgao; pessoa fisica vira null', () => {
+  it('consignor only when a company or public body; a natural person becomes null', () => {
     expect(comitentePublico('FULANO DE TAL BELTRANO')).toBeNull()
     expect(comitentePublico('Maria Exemplo Frota Camara')).toBeNull()
     expect(comitentePublico('Laurentino Ficticio Silva')).toBeNull()
@@ -32,7 +32,7 @@ describe('LGPD do historico de leilao', () => {
     expect(comitentePublico('')).toBeNull()
   })
 
-  it('passagem: tira processo_judicial e partes, limpa textos fundos, preserva controle', () => {
+  it('passage: drops processo_judicial and parties, cleans nested texts, keeps control fields', () => {
     const p = passagemLgpd({
       nivel: 'confirmado', fonte: 'superbid', ref: '0001234-56.2019.8.26.0100', comitente: 'FULANO FICTICIO',
       edital_ref: 'abc.123', fotos: ['https://fotos.placacompleta.com.br/a.jpg'],
@@ -77,7 +77,7 @@ describe('LGPD do historico de leilao', () => {
     expect(out.detalhes).toMatchObject({ km: '45000', cor: 'PRATA' })
     expect(JSON.stringify(historicoLgpd({ passagens: [p] }))).not.toMatch(/FULANO|fulano|casa\.example/)
   })
-  it('historico: formato desconhecido volta igual; passagens saneadas', () => {
+  it('history: unknown shape comes back unchanged; passages are sanitized', () => {
     expect(historicoLgpd(null)).toBeNull()
     expect(historicoLgpd({ x: 1 })).toEqual({ x: 1 })
     const h = historicoLgpd({ resumo: {}, passagens: [{ fonte: 'superbid', comitente: 'PESSOA FICTICIA', ref: null }] })
@@ -85,25 +85,29 @@ describe('LGPD do historico de leilao', () => {
   })
 })
 
-describe('lote provavel da Sodre na passagem do jornal (04/12/2026)', () => {
+describe('probable Sodre lot on a newspaper auction passage (2026-12-04)', () => {
   const ref = 'ref1.abcdefABCDEF0123456789'
   const passagem = {
     fonte: 'primeiro_lance', nivel: 'possivel',
     detalhes: { lote_provavel: {
       nivel: 'provavel', casa: 'Sodre Santoro', leilao: '29135', lote: '0200', data_leilao: '2025-03-22', km: 84210,
-      situacao: 'vendido', url_lote: 'https://www.sodresantoro.com.br/lote/123456', criterio: 'Chassi igual ao do jornal.',
+      situacao: 'vendido', url_lote: 'https://www.sodresantoro.com.br/leilao/29135/lote/123456', criterio: 'Chassi igual ao do jornal.',
       fotos: [{ ordem: 1, foto_ref: ref, url_origem: 'https://cdn.sodre/1.jpg' }], fotos_pendente: false, campo_novo: 'x',
     } },
   }
-  it('passa so a lista fechada de campos; url_lote vira pagina quando e lote da Sodre', () => {
+  it('passes only the closed field list; url_lote becomes pagina when it is a Sodre lot page', () => {
     const lp: any = (passagemLgpd(passagem) as any).detalhes.lote_provavel
-    expect(lp).toMatchObject({ leilao: '29135', lote: '0200', data_leilao: '2025-03-22', km: 84210, situacao: 'vendido', pagina: 'https://www.sodresantoro.com.br/lote/123456', fotos_pendente: false })
+    expect(lp).toMatchObject({ leilao: '29135', lote: '0200', data_leilao: '2025-03-22', km: 84210, situacao: 'vendido', pagina: 'https://www.sodresantoro.com.br/leilao/29135/lote/123456', fotos_pendente: false })
     expect(lp.fotos).toEqual([{ ordem: 1, foto_ref: ref }])
     expect(lp.url_lote).toBeUndefined()
     expect(lp.campo_novo).toBeUndefined()
   })
-  it('link que nao e de lote da Sodre nao passa', () => {
+  it('a link that is not a Sodre lot page does not pass', () => {
     const outro = { ...passagem, detalhes: { lote_provavel: { ...passagem.detalhes.lote_provavel, url_lote: 'https://arquivo.exemplo/edital.pdf' } } }
     expect((passagemLgpd(outro) as any).detalhes.lote_provavel.pagina).toBeUndefined()
+  })
+  it('old Sodre lot route (/lote/N, now a 404 page) does not pass', () => {
+    const oldRoute = { ...passagem, detalhes: { lote_provavel: { ...passagem.detalhes.lote_provavel, url_lote: 'https://www.sodresantoro.com.br/lote/123456' } } }
+    expect((passagemLgpd(oldRoute) as any).detalhes.lote_provavel.pagina).toBeUndefined()
   })
 })
