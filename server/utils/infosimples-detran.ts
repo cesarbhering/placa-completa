@@ -1666,22 +1666,81 @@ const ehLinhaDeNadaConsta = (x: any) => {
 const listagemDe = (v: any): any[] => emAberto(listaDe(Array.isArray(v) ? v : v?.listagem).filter((x) => !ehLinhaDeNadaConsta(x)))
 const brlTexto = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
+// The fine comes as one line ("25/12/2018-UF:PA-204270-RV1835636 -7455-0-
+// DESCRIPTION Renainf: 3736940912 Em Aberto") and the place as text ("AV X N 1
+// Em BELEM no dia 25/12/2018 02:46"). The debts list repeats each fine with
+// interest ("<same line> Venc. 20/02/2020") and brings the licensing years
+// ("LICENCIAMENTO DO VEICULO 2024"). Case of 2026-12-05.
+const RE_AUTO_MA = /^(\d{2}\/\d{2}\/\d{4})-UF:[A-Z]{2}-\d+-([A-Z0-9]+)\s*-\d{3,5}-\d-/
+const RE_LOCAL_MA = /^(.*?)\s+Em\s+(.+?)\s+no dia\s+(\d{2}\/\d{2}\/\d{4})(?:\s+(\d{2}:\d{2}))?\s*$/i
+const RE_LICENCIAMENTO_MA = /^LICENCIAMENTO DO VE[IÍ]CULO\s+(\d{4})\b/i
+const linhaMa = (v: any) => String(v ?? '').replace(/\s+/g, ' ').trim()
+
+function multaDetranMa(p: any) {
+  const base = multaGenerica(p)
+  const auto = RE_AUTO_MA.exec(linhaMa(p?.numero_auto))
+  const lugar = RE_LOCAL_MA.exec(linhaMa(p?.local_complemento))
+  return {
+    ...base,
+    auto: auto ? auto[2] : base.auto,
+    dataInfracao: base.dataInfracao || auto?.[1] || lugar?.[3] || null,
+    horaInfracao: base.horaInfracao || lugar?.[4] || null,
+    local: base.local || (lugar ? lugar[1].trim() : null),
+    municipio: base.municipio || (lugar ? lugar[2].trim() : null),
+  }
+}
+
+/** "20/02/2020" already passed (the due date is that whole day)? */
+function vencimentoPassou(br: string | null | undefined, agora = new Date()): boolean | null {
+  const m = String(br ?? '').match(/^(\d{2})\/(\d{2})\/(\d{4})$/)
+  if (!m) return null
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), 23, 59, 59) < agora
+}
+
 /**
  * DETRAN-MA (/detran/ma/multas): penalidades = multas em aberto; infracoes_atuacao
- * = autuacoes em andamento; ipva por exercicio; debitos (licenciamento, taxas)
- * como outros debitos. NUNCA le dados_veiculo: informacao_financeira_sng e
+ * = autuacoes em andamento; ipva por exercicio. Debitos: the line of a listed
+ * fine is that fine with interest (multas_atualizado_centavos and its due date,
+ * never a second debt); licensing years go to the licensing fields; the rest is
+ * outros debitos. NUNCA le dados_veiculo: informacao_financeira_sng e
  * impedimentos trazem nome de pessoa em texto livre (LGPD).
  */
 export function parsearDetranMa(data: any) {
   const d = data || {}
   if (!('penalidades' in d) && !('debitos' in d)) return null
-  const itens = listagemDe(d.penalidades).map(multaGenerica)
+  const penalidades = listagemDe(d.penalidades)
+  const itens = penalidades.map(multaDetranMa)
   const autuacoesLista = listagemDe(d.infracoes_atuacao)
   const autuacoes = autuacoesLista.length
   const ipvaItens = ordenarIpva(listagemDe(d.ipva).map(ipvaItemGenerico).filter(Boolean) as IpvaItem[])
   const restricoes: { tipo: string; texto: string }[] = []
-  const outros = listagemDe(d.debitos).map((x) => ({ desc: String(x.descricao || 'Débito no DETRAN-MA').replace(/\s+/g, ' ').trim(), v: ipvaItemGenerico(x)?.valor_centavos || 0 })).filter((x) => x.v > 0)
-  for (const o of outros) restricoes.push({ tipo: 'outros_debitos', texto: `${o.desc.slice(0, 80)}: ${brlTexto(o.v / 100)}` })
+  const prefixos = penalidades.map((p) => RE_AUTO_MA.exec(linhaMa(p?.numero_auto))?.[0] ?? null)
+  let atualizado = 0
+  const exercicios: { ano: number; centavos: number; vencimento: string | null }[] = []
+  for (const x of listagemDe(d.debitos)) {
+    const desc = linhaMa(x.descricao) || 'Débito no DETRAN-MA'
+    const item = ipvaItemGenerico(x)
+    const v = item?.valor_centavos || 0
+    if (!(v > 0)) continue
+    const i = prefixos.findIndex((pre) => pre != null && desc.startsWith(pre))
+    if (i >= 0) {
+      atualizado += v
+      if (!itens[i].dataVencimento && item?.vencimento) itens[i] = { ...itens[i], dataVencimento: item.vencimento }
+      continue
+    }
+    const lic = RE_LICENCIAMENTO_MA.exec(desc)
+    if (lic) {
+      exercicios.push({ ano: Number(lic[1]), centavos: v, vencimento: item?.vencimento ?? null })
+      continue
+    }
+    restricoes.push({ tipo: 'outros_debitos', texto: `${desc.slice(0, 80)}: ${brlTexto(v / 100)}` })
+  }
+  exercicios.sort((a, b) => a.ano - b.ano)
+  const agora = new Date()
+  const atrasado = exercicios.some((x) => vencimentoPassou(x.vencimento, agora) ?? x.ano < agora.getFullYear())
+  // The report reads licenciamento_atrasado_ano as the last licensed year: the
+  // year before the first one still open.
+  const ultimoLicenciado = exercicios.length ? exercicios[0].ano - 1 : null
   return {
     ...blocoSoMultas('detran_ma', itens),
     ipva_total_centavos: ipvaItens.reduce((a, x) => a + x.valor_centavos, 0),
@@ -1689,6 +1748,13 @@ export function parsearDetranMa(data: any) {
     autuacoes_em_andamento: autuacoes,
     autuacoes_itens: autuacoesItens(autuacoesLista),
     restricoes_detran: restricoes,
+    ...(atualizado > 0 ? { multas_atualizado_centavos: atualizado } : {}),
+    ...(exercicios.length ? {
+      licenciamento_centavos: exercicios.reduce((a, x) => a + x.centavos, 0),
+      licenciamento_exercicios: exercicios.map(({ ano, centavos }) => ({ ano, centavos })),
+      licenciamento_atrasado_ano: atrasado ? ultimoLicenciado : null,
+      ultimo_licenciamento_ano: ultimoLicenciado,
+    } : {}),
   }
 }
 
